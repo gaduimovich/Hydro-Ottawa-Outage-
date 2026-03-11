@@ -21,6 +21,7 @@ from scraper.kubra_client import BootstrapError, KubraClient
 from scraper.state import get_state, set_state
 from scraper.storage import (
     create_snapshot,
+    detect_resolutions,
     init_db,
     insert_outage_snapshot,
     record_metrics,
@@ -86,7 +87,36 @@ def run_once(
         updated_at = state.get("updated_at")
 
         set_state(conn, "deployment_id", deployment_id)
+
+        # ------------------------------------------------------------------
+        # Skip-fetch optimization: skip full fetch if generation_path unchanged
+        # ------------------------------------------------------------------
+        cached_path = get_state(conn, "last_generation_path")
+        consecutive_skips = int(get_state(conn, "consecutive_skips") or "0")
+
         set_state(conn, "last_generation_path", generation_path)
+
+        if generation_path == cached_path and consecutive_skips < 4:
+            set_state(conn, "consecutive_skips", str(consecutive_skips + 1))
+            duration_ms = int((time.time() - start_epoch) * 1000)
+            record_metrics(
+                conn,
+                poll_count=1,
+                error_count=0,
+                markers_fetched=0,
+                duration_ms=duration_ms,
+                skipped=True,
+            )
+            logger.info(
+                "Skip-fetch: generation_path unchanged (%s), skip %d/4",
+                generation_path,
+                consecutive_skips + 1,
+            )
+            return
+
+        # Reset consecutive skip counter on changed path or forced fetch
+        set_state(conn, "consecutive_skips", "0")
+
         logger.info(
             "currentState: deploymentId=%s generationPath=%s",
             deployment_id,
@@ -126,6 +156,7 @@ def run_once(
         # ------------------------------------------------------------------
         # Step 6: Persist markers
         # ------------------------------------------------------------------
+        active_fingerprints: set[str] = set()
         for marker in all_markers:
             lat = marker.get("latitude") or marker.get("lat")
             lng = marker.get("longitude") or marker.get("lng")
@@ -141,6 +172,7 @@ def run_once(
                 continue
 
             fingerprint = make_fingerprint(start_time, cause, lat, lng)
+            active_fingerprints.add(fingerprint)
             upsert_outage(
                 conn,
                 fingerprint=fingerprint,
@@ -149,6 +181,7 @@ def run_once(
                 cause=cause,
                 lat=lat,
                 lng=lng,
+                last_seen_snapshot_id=snapshot_id,
             )
             insert_outage_snapshot(
                 conn,
@@ -159,6 +192,9 @@ def run_once(
                 etr=etr,
                 raw_json=json.dumps(marker),
             )
+
+        # Resolution detection: mark absent outages as resolved
+        detect_resolutions(conn, snapshot_id, active_fingerprints)
 
         # Update snapshot markers_fetched count
         conn.execute(
