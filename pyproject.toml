@@ -5,6 +5,7 @@ description = "Hydro Ottawa outage tracker — scraper and dashboard"
 requires-python = ">=3.12"
 dependencies = [
     "apscheduler>=3.10,<4",
+    "flask>=3.1.3",
     "httpx>=0.28",
     "mercantile>=1.2",
     "python-dotenv>=1.0",
