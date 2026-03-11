@@ -28,7 +28,25 @@ Reliable, continuous capture of individual outage events so no outage data is lo
 
 ### Active
 
-(None — define with `/gsd:new-milestone`)
+- [ ] Outage frequency chart over time (daily/weekly aggregation)
+- [ ] Area/neighbourhood rankings by outage history
+- [ ] ETR accuracy analytics (predicted vs actual resolution time)
+- [ ] Outage duration distribution histogram
+- [ ] Filter by cause category
+- [ ] Cause breakdown by area
+- [ ] Calendar heatmap of worst outage periods
+- [ ] Export data to CSV/JSON
+- [ ] Granular time filters (1hr, 6hr, 12hr, 1d, 3d) in addition to existing presets
+
+## Current Milestone: v1.1 Analytics
+
+**Goal:** Add analytics visualizations, granular filtering, and data export to the existing dashboard
+
+**Target features:**
+- Analytics charts: frequency, area rankings, ETR accuracy, duration distribution
+- Enhanced filtering: cause category filter, granular time presets (1hr–3d)
+- Data enrichment: cause breakdown by area, calendar heatmap
+- Data export: CSV/JSON
 
 ### Out of Scope
 
@@ -40,6 +58,8 @@ Reliable, continuous capture of individual outage events so no outage data is lo
 - User accounts — read-only analytical tool, no personalization needed
 - Mobile app — web dashboard is sufficient
 - Cloud deployment — local-first for now, cloud-ready architecture
+- Outage lifecycle replay — descoped from v1.1, low priority
+- Shareable URLs — already implemented in v1.0 (URL query params drive filter state)
 
 ## Context
 
@@ -68,4 +88,4 @@ Architecture: Two separate processes (run_scraper.py + run_api.py) sharing singl
 | Fingerprint hash (start_time, cause, lat, lng) | Unique outage identity without server-side ID | Good |
 
 ---
-*Last updated: 2026-03-11 after v1.0 milestone*
+*Last updated: 2026-03-11 after v1.1 milestone start*
