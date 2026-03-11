@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A Python-based scraper and web dashboard that continuously records outage data from Hydro Ottawa's Kubra Storm Center platform, storing individual outage markers historically in SQLite. Users can explore historical trends, area rankings, and a searchable outage timeline through a web interface.
+A Python-based scraper and web dashboard that continuously records outage data from Hydro Ottawa's Kubra Storm Center platform, storing individual outage markers historically in SQLite. Users can explore a searchable outage timeline with detail panels, date filtering, and map views through a Flask web interface.
 
 ## Core Value
 
@@ -12,39 +12,40 @@ Reliable, continuous capture of individual outage events so no outage data is lo
 
 ### Validated
 
-(None yet — ship to validate)
+- Scrape individual outage markers from Kubra cluster tiles — v1.0
+- Store outage snapshots in SQLite with full event detail — v1.0
+- Poll every 15 minutes, detecting new data generations via currentState — v1.0
+- Cache stable values (instanceId, viewId, deployment config, report UUIDs) — v1.0
+- Handle SSL verification issues with outages.hydroottawa.com — v1.0
+- Track outage lifecycle (first seen, updates, resolved) across polling cycles — v1.0
+- Handle ETR edge cases: ISO timestamps, "ETR-EXP", null — v1.0
+- Distinguish planned outages (SO_ cause codes) from unplanned — v1.0
+- Web dashboard with chronological outage timeline — v1.0
+- Web dashboard with date range filtering (7d, 30d, 90d, 1y, custom) — v1.0
+- Outage detail view (cause, crew status, ETR, duration, location, customers) — v1.0
+- Data freshness indicator visible on every page — v1.0
+- Planned vs unplanned visual distinction in timeline — v1.0
 
 ### Active
 
-- [ ] Scrape individual outage markers from Kubra cluster tiles
-- [ ] Store outage snapshots in SQLite with full event detail (cause, crew status, ETR, location, customers affected)
-- [ ] Poll every 15 minutes, detecting new data generations via currentState
-- [ ] Cache stable values (instanceId, viewId, deployment config, report UUIDs)
-- [ ] Handle SSL verification issues with outages.hydroottawa.com
-- [ ] Track outage lifecycle (first seen, updates, resolved) across polling cycles
-- [ ] Web dashboard with historical trend charts (outage frequency, duration, customer impact over time)
-- [ ] Web dashboard with area rankings (worst wards/neighbourhoods by outage history)
-- [ ] Web dashboard with searchable outage timeline (past outages with cause, duration, ETR accuracy)
-- [ ] Handle ETR edge cases: ISO timestamps, "ETR-EXP" (expired), null (not yet estimated)
-- [ ] Distinguish planned outages (SO_ cause codes) from unplanned
+(None — define with `/gsd:new-milestone`)
 
 ### Out of Scope
 
-- Live outage map — focus is historical analysis, not real-time visualization
+- Live outage map — Kubra already provides this; focus is historical analysis
+- Push notifications / alerts — requires user accounts, notification infrastructure
+- Street-level address search — Kubra data is approximate lat/lng
+- Predictive outage forecasting — insufficient data, speculative
+- Multi-utility aggregation — different Kubra instances have different schemas
+- User accounts — read-only analytical tool, no personalization needed
 - Mobile app — web dashboard is sufficient
-- Notifications/alerts — just record and display
-- Cloud deployment — local-first for now, design to be cloud-ready later
-- Ward/neighbourhood summary reports — focusing on individual outage markers for granularity
+- Cloud deployment — local-first for now, cloud-ready architecture
 
 ## Context
 
-Hydro Ottawa's outage map runs on Kubra Storm Center. The frontend is a JS SPA loading data from kubra.io APIs and S3 buckets. All public endpoints are anonymous — no authentication required.
-
-**Discovery chain:** HTML page → bootstrap config (instanceId, viewId) → currentState API (deploymentId, data generation path) → configuration (report UUIDs, field schemas) → S3 data bucket (report JSON, cluster tile JSON).
-
-**Individual outage markers** come from quadkey-tiled cluster JSON files. The URL pattern uses the last 3 chars of the quadkey reversed. These files only exist when there are active outages in that tile — 404 means no outages. Each marker includes: start_time, cause, crew_status, cust_a, etr, lat/lng.
-
-**Data refresh cycle:** The currentState endpoint is the heartbeat. New `interval_generation_data` paths indicate fresh data. `updatedAt` is epoch millis of last refresh. Typical cycle is a few minutes.
+Shipped v1.0 with 3,179 LOC Python across 66 files.
+Tech stack: Python 3, httpx, mercantile, SQLite (WAL mode), APScheduler, Flask 3.1, Jinja2, Tailwind CSS, Leaflet, Chart.js.
+Architecture: Two separate processes (run_scraper.py + run_api.py) sharing single SQLite file via WAL mode.
 
 ## Constraints
 
@@ -58,10 +59,13 @@ Hydro Ottawa's outage map runs on Kubra Storm Center. The frontend is a JS SPA l
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| SQLite over PostgreSQL | Simplest for local dev, portable, no server needed | — Pending |
-| Individual markers over area summaries | Finest granularity, can always aggregate up | — Pending |
-| 15-minute polling interval | Balances data freshness with request volume | — Pending |
-| Python | Good scraping ecosystem (requests, BS4), web frameworks (Flask/FastAPI) | — Pending |
+| SQLite over PostgreSQL | Simplest for local dev, portable, no server needed | Good |
+| Individual markers over area summaries | Finest granularity, can always aggregate up | Good |
+| 15-minute polling interval | Balances data freshness with request volume | Good |
+| Python + httpx | Good scraping ecosystem, scoped verify=False | Good |
+| Two separate processes | Scraper and dashboard don't interfere; WAL enables concurrent reads | Good |
+| Flask app factory pattern | Testable with tmp_path DB injection | Good |
+| Fingerprint hash (start_time, cause, lat, lng) | Unique outage identity without server-side ID | Good |
 
 ---
-*Last updated: 2026-03-11 after initialization*
+*Last updated: 2026-03-11 after v1.0 milestone*
