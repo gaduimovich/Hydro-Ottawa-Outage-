@@ -11,13 +11,13 @@
 - [x] **SCRP-02**: System fetches currentState to get deploymentId and data generation path
 - [x] **SCRP-03**: System fetches deployment configuration to get report UUIDs and field schemas
 - [x] **SCRP-04**: System scrapes individual outage markers from cluster tile JSON
-- [ ] **SCRP-05**: System caches stable values (instanceId, viewId, deploymentId, report UUIDs) in SQLite
+- [x] **SCRP-05**: System caches stable values (instanceId, viewId, deploymentId, report UUIDs) in SQLite
 - [ ] **SCRP-06**: System polls every 15 minutes, skipping when data generation path unchanged
 - [ ] **SCRP-07**: System tracks outage lifecycle (first_seen, last_seen, resolved) using composite fingerprint (start_time, lat, lng)
 - [ ] **SCRP-08**: System parses ETR correctly: ISO timestamps, "ETR-EXP", and null
 - [ ] **SCRP-09**: System distinguishes planned (SO_ cause codes) from unplanned outages
 - [x] **SCRP-10**: System handles SSL verification failure on outages.hydroottawa.com without affecting kubra.io requests
-- [ ] **SCRP-11**: System stores raw Kubra values verbatim in SQLite, normalizing on read
+- [x] **SCRP-11**: System stores raw Kubra values verbatim in SQLite, normalizing on read
 
 ### Dashboard
 
@@ -66,13 +66,13 @@
 | SCRP-02 | Phase 1 | Complete |
 | SCRP-03 | Phase 1 | Complete |
 | SCRP-04 | Phase 1 | Complete |
-| SCRP-05 | Phase 1 | Pending |
+| SCRP-05 | Phase 1 | Complete |
 | SCRP-06 | Phase 2 | Pending |
 | SCRP-07 | Phase 2 | Pending |
 | SCRP-08 | Phase 2 | Pending |
 | SCRP-09 | Phase 2 | Pending |
 | SCRP-10 | Phase 1 | Complete |
-| SCRP-11 | Phase 1 | Pending |
+| SCRP-11 | Phase 1 | Complete |
 | DASH-01 | Phase 3 | Pending |
 | DASH-02 | Phase 3 | Pending |
 | DASH-03 | Phase 3 | Pending |
