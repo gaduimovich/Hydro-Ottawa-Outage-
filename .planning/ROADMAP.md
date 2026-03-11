@@ -59,7 +59,7 @@ Plans:
   3. User can click an outage and see its cause, crew status, ETR, duration, location, and customers affected
   4. User can see when the scraper last ran successfully (data freshness indicator visible on every page)
   5. User can tell at a glance whether an outage is planned or unplanned from the timeline
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 
 Plans:
 - [ ] 03-01-PLAN.md — Flask API backend (app factory, query helpers, JSON endpoints, tests)
@@ -74,4 +74,4 @@ Phases execute in numeric order: 1 → 2 → 3
 |-------|----------------|--------|-----------|
 | 1. Scraper Foundation | 3/3 | Complete   | 2026-03-11 |
 | 2. Data Lifecycle | 2/2 | Complete   | 2026-03-11 |
-| 3. Dashboard | 0/2 | Not started | - |
+| 3. Dashboard | 1/2 | In Progress|  |
