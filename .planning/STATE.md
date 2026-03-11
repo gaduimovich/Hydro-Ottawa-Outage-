@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 02-data-lifecycle/02-01-PLAN.md
-last_updated: "2026-03-11T20:58:56.313Z"
+stopped_at: Completed 02-data-lifecycle/02-02-PLAN.md
+last_updated: "2026-03-11T21:01:21.002Z"
 last_activity: 2026-03-11 — Roadmap created
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 5
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -54,6 +54,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-scraper-foundation P01 | 4 | 2 tasks | 8 files |
 | Phase 01-scraper-foundation P03 | 2 | 1 tasks | 2 files |
 | Phase 02-data-lifecycle P01 | 4 | 2 tasks | 6 files |
+| Phase 02-data-lifecycle P02 | 10 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -74,6 +75,8 @@ Recent decisions affecting current work:
 - [Phase 02-data-lifecycle]: ETR epoch conversion uses datetime.fromisoformat() with Z->+00:00 normalization for Python 3.10 compat
 - [Phase 02-data-lifecycle]: ON CONFLICT DO UPDATE replaces INSERT OR IGNORE in upsert_outage — handles reopen in one statement
 - [Phase 02-data-lifecycle]: detect_resolutions uses batch UPDATE with NOT IN (active_fingerprints) — avoids per-outage round-trips
+- [Phase 02-data-lifecycle]: BootstrapError not retried in _poll_job — structural Kubra issue won't resolve in 60s
+- [Phase 02-data-lifecycle]: Module-level KubraClient reused across scheduler polls — avoids recreating HTTP session per cycle
 
 ### Pending Todos
 
@@ -86,6 +89,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11T20:58:56.311Z
-Stopped at: Completed 02-data-lifecycle/02-01-PLAN.md
+Last session: 2026-03-11T21:01:17.765Z
+Stopped at: Completed 02-data-lifecycle/02-02-PLAN.md
 Resume file: None

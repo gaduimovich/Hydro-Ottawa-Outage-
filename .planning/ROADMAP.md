@@ -13,7 +13,7 @@ Start by building a working Kubra HTTP client and SQLite schema that correctly c
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Scraper Foundation** - Kubra discovery chain, HTTP client, SQLite schema, raw outage storage (completed 2026-03-11)
-- [ ] **Phase 2: Data Lifecycle** - Polling scheduler, outage lifecycle tracking, ETR parsing, planned/unplanned classification
+- [x] **Phase 2: Data Lifecycle** - Polling scheduler, outage lifecycle tracking, ETR parsing, planned/unplanned classification (completed 2026-03-11)
 - [ ] **Phase 3: Dashboard** - Flask API endpoints and web UI for browsing historical outage data
 
 ## Phase Details
@@ -43,7 +43,7 @@ Plans:
   2. An outage that appears, updates, and disappears across multiple polls has a single database record with correct first_seen, last_seen, and resolved timestamps
   3. ETR values are stored and readable for all three Kubra formats: ISO timestamp, "ETR-EXP", and null
   4. Outages with SO_ cause codes are flagged as planned; all others are flagged as unplanned
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 - [ ] 02-01-PLAN.md — Schema migration, ETR parser, lifecycle tracking, skip-fetch optimization
@@ -69,5 +69,5 @@ Phases execute in numeric order: 1 → 2 → 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Scraper Foundation | 3/3 | Complete   | 2026-03-11 |
-| 2. Data Lifecycle | 1/2 | In Progress|  |
+| 2. Data Lifecycle | 2/2 | Complete   | 2026-03-11 |
 | 3. Dashboard | 0/TBD | Not started | - |

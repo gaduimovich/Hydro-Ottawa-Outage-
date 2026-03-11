@@ -12,7 +12,7 @@
 - [x] **SCRP-03**: System fetches deployment configuration to get report UUIDs and field schemas
 - [x] **SCRP-04**: System scrapes individual outage markers from cluster tile JSON
 - [x] **SCRP-05**: System caches stable values (instanceId, viewId, deploymentId, report UUIDs) in SQLite
-- [ ] **SCRP-06**: System polls every 15 minutes, skipping when data generation path unchanged
+- [x] **SCRP-06**: System polls every 15 minutes, skipping when data generation path unchanged
 - [x] **SCRP-07**: System tracks outage lifecycle (first_seen, last_seen, resolved) using composite fingerprint (start_time, lat, lng)
 - [x] **SCRP-08**: System parses ETR correctly: ISO timestamps, "ETR-EXP", and null
 - [x] **SCRP-09**: System distinguishes planned (SO_ cause codes) from unplanned outages
@@ -67,7 +67,7 @@
 | SCRP-03 | Phase 1 | Complete |
 | SCRP-04 | Phase 1 | Complete |
 | SCRP-05 | Phase 1 | Complete |
-| SCRP-06 | Phase 2 | Pending |
+| SCRP-06 | Phase 2 | Complete |
 | SCRP-07 | Phase 2 | Complete |
 | SCRP-08 | Phase 2 | Complete |
 | SCRP-09 | Phase 2 | Complete |
