@@ -1,12 +1,571 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hydro Ottawa Tracker</title>
+
+  <!-- Tailwind CSS CDN (blocking — avoids FOUC) -->
+  <script>
+    tailwind.config = { darkMode: 'media' };
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <style>
+    /* Timeline vertical line */
+    .timeline-line {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #e2e8f0;
+      transform: translateX(-50%);
+    }
+    @media (prefers-color-scheme: dark) {
+      .timeline-line { background: #334155; }
+    }
+    @media (max-width: 767px) {
+      .timeline-line { left: 1.25rem; }
+    }
+    /* Detail panel transition */
+    #detail-panel {
+      transition: transform 0.3s ease;
+    }
+    #detail-panel.panel-closed {
+      transform: translateX(100%);
+    }
+    /* Leaflet map container */
+    #detail-map {
+      height: 200px;
+      width: 100%;
+    }
+  </style>
 </head>
-<body>
-  <h1>Hydro Ottawa Tracker</h1>
-  <p>Dashboard placeholder — UI to be built in Plan 02.</p>
+<body class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 min-h-screen">
+
+  <!-- ===== HEADER ===== -->
+  <header class="sticky top-0 z-40 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <h1 class="text-xl font-semibold tracking-tight">Hydro Ottawa Tracker</h1>
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-slate-500 dark:text-slate-400">Data freshness:</span>
+        <span id="freshness-badge"
+              class="text-xs font-medium px-2 py-1 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+          Loading…
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== FILTER BAR ===== -->
+  <div class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+      <!-- Preset buttons -->
+      <div class="flex gap-1">
+        <button data-range="7d"  onclick="setFilter('7d')"
+                class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
+                       hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">7d</button>
+        <button data-range="30d" onclick="setFilter('30d')"
+                class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
+                       hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">30d</button>
+        <button data-range="90d" onclick="setFilter('90d')"
+                class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
+                       hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">90d</button>
+        <button data-range="1y"  onclick="setFilter('1y')"
+                class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
+                       hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">1y</button>
+      </div>
+
+      <!-- Divider -->
+      <span class="text-slate-300 dark:text-slate-600 hidden sm:inline">|</span>
+
+      <!-- Custom date range -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="text-xs text-slate-500 dark:text-slate-400">From</label>
+        <input id="custom-from" type="date"
+               class="text-sm px-2 py-1 rounded border border-slate-300 dark:border-slate-600
+                      bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200" />
+        <label class="text-xs text-slate-500 dark:text-slate-400">To</label>
+        <input id="custom-to" type="date"
+               class="text-sm px-2 py-1 rounded border border-slate-300 dark:border-slate-600
+                      bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200" />
+        <button onclick="applyCustomRange()"
+                class="text-sm px-3 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white transition-colors">
+          Apply
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MAIN CONTENT ===== -->
+  <main class="max-w-5xl mx-auto px-4 py-8">
+
+    <!-- Timeline container -->
+    <div id="timeline-area">
+      <!-- Populated by loadTimeline() -->
+      <div id="timeline-loading" class="text-center py-12 text-slate-400 dark:text-slate-500">
+        Loading outages…
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <div id="pagination" class="mt-8 flex justify-center gap-4 hidden">
+      <button id="btn-prev" onclick="goPage(-1)"
+              class="px-4 py-2 rounded border border-slate-300 dark:border-slate-600
+                     hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors">
+        ← Previous
+      </button>
+      <span id="page-indicator" class="flex items-center text-sm text-slate-500 dark:text-slate-400"></span>
+      <button id="btn-next" onclick="goPage(1)"
+              class="px-4 py-2 rounded border border-slate-300 dark:border-slate-600
+                     hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors">
+        Next →
+      </button>
+    </div>
+
+  </main>
+
+  <!-- ===== DETAIL SIDE PANEL ===== -->
+  <div id="panel-overlay"
+       class="fixed inset-0 z-50 hidden"
+       onclick="closeDetailPanel()">
+  </div>
+
+  <aside id="detail-panel"
+         class="panel-closed fixed top-0 right-0 z-50 h-full w-full sm:w-96
+                bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-700
+                overflow-y-auto">
+
+    <!-- Panel header -->
+    <div class="sticky top-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700
+                px-4 py-3 flex items-center justify-between">
+      <h2 class="text-base font-semibold">Outage Detail</h2>
+      <button onclick="closeDetailPanel()"
+              class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl leading-none"
+              aria-label="Close panel">✕</button>
+    </div>
+
+    <!-- Mini map -->
+    <div id="detail-map" class="border-b border-slate-200 dark:border-slate-700"></div>
+
+    <!-- Detail fields -->
+    <div id="detail-content" class="p-4 space-y-3 text-sm">
+      <!-- Populated by openDetailPanel() -->
+    </div>
+  </aside>
+
+  <!-- ===== LEAFLET JS ===== -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- ===== APPLICATION SCRIPT ===== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // State
+    // -----------------------------------------------------------------------
+    let currentPage = 1;
+    let currentHasNext = false;
+    let detailMap = null;
+    let detailMarker = null;
+
+    // -----------------------------------------------------------------------
+    // URL param helpers
+    // -----------------------------------------------------------------------
+    function getUrlParams() {
+      return new URLSearchParams(window.location.search);
+    }
+
+    function setUrlParams(params) {
+      const url = new URL(window.location.href);
+      url.search = params.toString();
+      history.pushState(null, '', url.toString());
+    }
+
+    // -----------------------------------------------------------------------
+    // Filter controls
+    // -----------------------------------------------------------------------
+    function setFilter(range) {
+      const params = new URLSearchParams();
+      params.set('range', range);
+      params.set('page', '1');
+      setUrlParams(params);
+      currentPage = 1;
+      highlightActivePreset(range);
+      loadTimeline();
+    }
+
+    function applyCustomRange() {
+      const from = document.getElementById('custom-from').value;
+      const to   = document.getElementById('custom-to').value;
+      if (!from || !to) return;
+
+      const params = new URLSearchParams();
+      params.set('from', from);
+      params.set('to', to);
+      params.set('page', '1');
+      setUrlParams(params);
+      currentPage = 1;
+      highlightActivePreset(null);
+      loadTimeline();
+    }
+
+    function highlightActivePreset(activeRange) {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const isActive = btn.dataset.range === activeRange;
+        btn.classList.toggle('bg-blue-600', isActive);
+        btn.classList.toggle('text-white', isActive);
+        btn.classList.toggle('border-blue-600', isActive);
+        btn.classList.toggle('bg-white', !isActive);
+        btn.classList.toggle('dark:bg-slate-800', !isActive);
+      });
+    }
+
+    function goPage(delta) {
+      const newPage = currentPage + delta;
+      if (newPage < 1) return;
+      if (delta > 0 && !currentHasNext) return;
+
+      const params = getUrlParams();
+      params.set('page', String(newPage));
+      setUrlParams(params);
+      currentPage = newPage;
+      loadTimeline();
+    }
+
+    // -----------------------------------------------------------------------
+    // Format helpers
+    // -----------------------------------------------------------------------
+    function formatEpoch(epoch) {
+      if (!epoch) return '—';
+      const d = new Date(epoch * 1000);
+      return d.toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function formatEtr(etr_type, etr_timestamp) {
+      if (!etr_type || etr_type === 'none') return 'None';
+      if (etr_type === 'estimate' && etr_timestamp) {
+        return 'Est. ' + formatEpoch(etr_timestamp);
+      }
+      if (etr_type === 'watching') return 'Under assessment';
+      return etr_type;
+    }
+
+    function plannedBadge(is_planned) {
+      if (is_planned) {
+        return '<span class="inline-block text-xs font-medium px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">Planned</span>';
+      }
+      return '<span class="inline-block text-xs font-medium px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300">Unplanned</span>';
+    }
+
+    // -----------------------------------------------------------------------
+    // loadTimeline()
+    // -----------------------------------------------------------------------
+    async function loadTimeline() {
+      const params = getUrlParams();
+      const area = document.getElementById('timeline-area');
+
+      // Show loading state
+      area.innerHTML = '<div class="text-center py-12 text-slate-400 dark:text-slate-500">Loading outages…</div>';
+      document.getElementById('pagination').classList.add('hidden');
+
+      // Build fetch URL
+      const fetchParams = new URLSearchParams();
+      if (params.has('range')) fetchParams.set('range', params.get('range'));
+      if (params.has('from'))  fetchParams.set('from', params.get('from'));
+      if (params.has('to'))    fetchParams.set('to', params.get('to'));
+      fetchParams.set('page', params.get('page') || '1');
+
+      let data;
+      try {
+        const resp = await fetch('/api/timeline?' + fetchParams.toString());
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        data = await resp.json();
+      } catch (err) {
+        area.innerHTML = `
+          <div class="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20
+                      p-4 text-red-700 dark:text-red-400 text-sm">
+            Failed to load outages: ${err.message}
+          </div>`;
+        return;
+      }
+
+      currentHasNext = data.has_next || false;
+      currentPage    = data.page || 1;
+
+      if (!data.outages || data.outages.length === 0) {
+        area.innerHTML = `
+          <div class="text-center py-16">
+            <p class="text-slate-500 dark:text-slate-400 text-lg mb-4">No outages found</p>
+            <p class="text-sm text-slate-400 dark:text-slate-500 mb-4">Try a wider time range:</p>
+            <div class="flex justify-center gap-3">
+              <button onclick="setFilter('30d')" class="px-4 py-2 rounded bg-blue-600 text-white text-sm hover:bg-blue-700">30 days</button>
+              <button onclick="setFilter('90d')" class="px-4 py-2 rounded bg-blue-600 text-white text-sm hover:bg-blue-700">90 days</button>
+              <button onclick="setFilter('1y')"  class="px-4 py-2 rounded bg-blue-600 text-white text-sm hover:bg-blue-700">1 year</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      // Render timeline
+      let html = '<div class="relative">';
+      html += '<div class="timeline-line hidden md:block"></div>';
+
+      data.outages.forEach((outage, idx) => {
+        const isRight = idx % 2 === 0;
+        const borderColor = outage.is_planned
+          ? 'border-blue-400 dark:border-blue-600'
+          : 'border-orange-400 dark:border-orange-600';
+        const dotColor = outage.is_planned
+          ? 'bg-blue-500'
+          : 'bg-orange-500';
+
+        const resolvedTime = outage.resolved_at
+          ? formatEpoch(outage.resolved_at)
+          : '<span class="text-orange-600 dark:text-orange-400 font-medium">Ongoing</span>';
+
+        html += `
+          <div class="mb-8 flex md:justify-${isRight ? 'end' : 'start'} items-start relative pl-10 md:pl-0">
+            <!-- Timeline dot (md+) -->
+            <div class="hidden md:block absolute left-1/2 top-4 -translate-x-1/2 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-900 ${dotColor}"></div>
+            <!-- Timeline dot (mobile) -->
+            <div class="md:hidden absolute left-3 top-4 w-3 h-3 rounded-full ring-2 ring-white dark:ring-slate-900 ${dotColor}"></div>
+
+            <div class="md:w-5/12 ${isRight ? 'md:mr-[calc(50%+1.5rem)]' : 'md:ml-[calc(50%+1.5rem)]'}">
+              <div class="rounded-lg border ${borderColor} bg-white dark:bg-slate-800 shadow-sm
+                          hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer p-4"
+                   onclick="openDetailPanel('${outage.fingerprint}')">
+                <!-- Header row -->
+                <div class="flex items-start justify-between gap-2 mb-2">
+                  <div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">${formatEpoch(outage.first_seen_at)}</p>
+                    <p class="font-medium text-sm mt-0.5">${outage.cause || 'Unknown cause'}</p>
+                  </div>
+                  ${plannedBadge(outage.is_planned)}
+                </div>
+
+                <!-- Stats grid -->
+                <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+                  <div><span class="font-medium">Customers:</span> ${outage.cust_affected ?? '—'}</div>
+                  <div><span class="font-medium">Duration:</span> ${outage.duration || '—'}</div>
+                  <div><span class="font-medium">Crew:</span> ${outage.crew_status || '—'}</div>
+                  <div><span class="font-medium">Resolved:</span> ${resolvedTime}</div>
+                  ${outage.etr_type && outage.etr_type !== 'none'
+                    ? `<div class="col-span-2"><span class="font-medium">ETR:</span> ${formatEtr(outage.etr_type, outage.etr_timestamp)}</div>`
+                    : ''}
+                  ${outage.lat != null
+                    ? `<div class="col-span-2 text-slate-400 dark:text-slate-500">${outage.lat.toFixed(4)}, ${outage.lng.toFixed(4)}</div>`
+                    : ''}
+                </div>
+              </div>
+            </div>
+          </div>`;
+      });
+
+      html += '</div>';
+      area.innerHTML = html;
+
+      // Pagination controls
+      const pagination = document.getElementById('pagination');
+      const btnPrev    = document.getElementById('btn-prev');
+      const btnNext    = document.getElementById('btn-next');
+      const indicator  = document.getElementById('page-indicator');
+
+      pagination.classList.remove('hidden');
+      btnPrev.disabled = (currentPage <= 1);
+      btnNext.disabled = !currentHasNext;
+      indicator.textContent = 'Page ' + currentPage;
+    }
+
+    // -----------------------------------------------------------------------
+    // openDetailPanel(fingerprint)
+    // -----------------------------------------------------------------------
+    async function openDetailPanel(fingerprint) {
+      const panel   = document.getElementById('detail-panel');
+      const overlay = document.getElementById('panel-overlay');
+      const content = document.getElementById('detail-content');
+
+      content.innerHTML = '<p class="text-slate-400 dark:text-slate-500 text-center py-8">Loading…</p>';
+      panel.classList.remove('panel-closed');
+      overlay.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+
+      let data;
+      try {
+        const resp = await fetch('/api/outage/' + encodeURIComponent(fingerprint));
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        data = await resp.json();
+      } catch (err) {
+        content.innerHTML = `<p class="text-red-500 text-sm">Failed to load detail: ${err.message}</p>`;
+        return;
+      }
+
+      // Populate content
+      const resolvedDisplay = data.resolved_at
+        ? formatEpoch(data.resolved_at)
+        : '<span class="text-orange-600 dark:text-orange-400">Ongoing</span>';
+
+      content.innerHTML = `
+        <div class="flex items-center gap-2">
+          ${plannedBadge(data.is_planned)}
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Cause</p>
+            <p class="font-medium">${data.cause || 'Unknown'}</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Customers</p>
+            <p class="font-medium">${data.cust_affected ?? '—'}</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Crew Status</p>
+            <p class="font-medium">${data.crew_status || '—'}</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Duration</p>
+            <p class="font-medium">${data.duration || '—'}</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Started</p>
+            <p class="font-medium">${formatEpoch(data.first_seen_at)}</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Resolved</p>
+            <p class="font-medium">${resolvedDisplay}</p>
+          </div>
+          ${data.etr_type && data.etr_type !== 'none' ? `
+          <div class="col-span-2">
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">ETR</p>
+            <p class="font-medium">${formatEtr(data.etr_type, data.etr_timestamp)}</p>
+          </div>` : ''}
+          ${data.lat != null ? `
+          <div class="col-span-2">
+            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Location</p>
+            <p class="font-medium font-mono text-xs">${data.lat.toFixed(6)}, ${data.lng.toFixed(6)}</p>
+          </div>` : ''}
+        </div>
+        <p class="text-xs text-slate-400 dark:text-slate-500 mt-2 break-all">ID: ${data.fingerprint}</p>
+      `;
+
+      // Initialize or update Leaflet map
+      if (data.lat != null && data.lng != null) {
+        const mapEl = document.getElementById('detail-map');
+        mapEl.style.display = 'block';
+
+        if (!detailMap) {
+          detailMap = L.map('detail-map', { zoomControl: true, scrollWheelZoom: false });
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            maxZoom: 18,
+          }).addTo(detailMap);
+        }
+
+        detailMap.setView([data.lat, data.lng], 14);
+
+        if (detailMarker) {
+          detailMarker.setLatLng([data.lat, data.lng]);
+        } else {
+          detailMarker = L.marker([data.lat, data.lng]).addTo(detailMap);
+        }
+
+        // MUST call invalidateSize after panel becomes visible
+        setTimeout(() => detailMap.invalidateSize(), 50);
+      } else {
+        document.getElementById('detail-map').style.display = 'none';
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // closeDetailPanel()
+    // -----------------------------------------------------------------------
+    function closeDetailPanel() {
+      const panel   = document.getElementById('detail-panel');
+      const overlay = document.getElementById('panel-overlay');
+      panel.classList.add('panel-closed');
+      overlay.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    // -----------------------------------------------------------------------
+    // updateFreshnessBadge()
+    // -----------------------------------------------------------------------
+    async function updateFreshnessBadge() {
+      const badge = document.getElementById('freshness-badge');
+      let data;
+      try {
+        const resp = await fetch('/api/freshness');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        data = await resp.json();
+      } catch {
+        badge.textContent = 'Unknown';
+        badge.className = badge.className.replace(/bg-\S+|text-\S+/g, '') +
+          ' bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300';
+        return;
+      }
+
+      if (!data.last_success_at) {
+        badge.textContent = 'No data';
+        badge.className = 'text-xs font-medium px-2 py-1 rounded-full bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
+        return;
+      }
+
+      const ageSeconds = Math.floor(Date.now() / 1000) - data.last_success_at;
+      const ageMinutes = Math.floor(ageSeconds / 60);
+      const ageHours   = Math.floor(ageMinutes / 60);
+
+      let label;
+      if (ageMinutes < 2)        label = 'Just now';
+      else if (ageMinutes < 60)  label = `${ageMinutes}m ago`;
+      else if (ageHours < 24)    label = `${ageHours}h ago`;
+      else                       label = `${Math.floor(ageHours / 24)}d ago`;
+
+      // Stale threshold: 1 hour = 3600s
+      let colorClass;
+      if (ageSeconds < 1800)       colorClass = 'bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-300';
+      else if (ageSeconds < 3600)  colorClass = 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300';
+      else                         colorClass = 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
+
+      badge.textContent = label;
+      badge.className   = `text-xs font-medium px-2 py-1 rounded-full ${colorClass}`;
+    }
+
+    // -----------------------------------------------------------------------
+    // Page initialisation
+    // -----------------------------------------------------------------------
+    (function init() {
+      const params = getUrlParams();
+
+      // Restore filter UI from URL
+      const range = params.get('range');
+      if (range) {
+        highlightActivePreset(range);
+      } else if (params.has('from') || params.has('to')) {
+        if (params.has('from')) document.getElementById('custom-from').value = params.get('from');
+        if (params.has('to'))   document.getElementById('custom-to').value   = params.get('to');
+        highlightActivePreset(null);
+      } else {
+        // Default to 7d
+        const defaultParams = new URLSearchParams(params);
+        defaultParams.set('range', '7d');
+        setUrlParams(defaultParams);
+        highlightActivePreset('7d');
+      }
+
+      currentPage = parseInt(params.get('page') || '1', 10);
+
+      loadTimeline();
+      updateFreshnessBadge();
+
+      // Auto-refresh freshness every 60 seconds
+      setInterval(updateFreshnessBadge, 60_000);
+    })();
+  </script>
+
 </body>
 </html>
