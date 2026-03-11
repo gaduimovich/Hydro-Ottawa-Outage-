@@ -12,7 +12,7 @@ Start by building a working Kubra HTTP client and SQLite schema that correctly c
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Scraper Foundation** - Kubra discovery chain, HTTP client, SQLite schema, raw outage storage
+- [x] **Phase 1: Scraper Foundation** - Kubra discovery chain, HTTP client, SQLite schema, raw outage storage (completed 2026-03-11)
 - [ ] **Phase 2: Data Lifecycle** - Polling scheduler, outage lifecycle tracking, ETR parsing, planned/unplanned classification
 - [ ] **Phase 3: Dashboard** - Flask API endpoints and web UI for browsing historical outage data
 
@@ -27,7 +27,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. The SQLite database exists with WAL mode enabled and contains raw Kubra field values verbatim
   3. SSL errors from outages.hydroottawa.com are suppressed without affecting kubra.io requests; tile 404s return empty results without raising exceptions
   4. Stable values (instanceId, viewId, deploymentId, report UUIDs) are cached in a scraper_state table and reused across runs
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] 01-01-PLAN.md — Project scaffolding, SQLite schema, storage and state modules
@@ -64,6 +64,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Scraper Foundation | 2/3 | In Progress|  |
+| 1. Scraper Foundation | 3/3 | Complete   | 2026-03-11 |
 | 2. Data Lifecycle | 0/TBD | Not started | - |
 | 3. Dashboard | 0/TBD | Not started | - |
