@@ -27,7 +27,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. The SQLite database exists with WAL mode enabled and contains raw Kubra field values verbatim
   3. SSL errors from outages.hydroottawa.com are suppressed without affecting kubra.io requests; tile 404s return empty results without raising exceptions
   4. Stable values (instanceId, viewId, deploymentId, report UUIDs) are cached in a scraper_state table and reused across runs
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 - [ ] 01-01-PLAN.md — Project scaffolding, SQLite schema, storage and state modules
@@ -64,6 +64,6 @@ Phases execute in numeric order: 1 → 2 → 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Scraper Foundation | 0/3 | Not started | - |
+| 1. Scraper Foundation | 1/3 | In Progress|  |
 | 2. Data Lifecycle | 0/TBD | Not started | - |
 | 3. Dashboard | 0/TBD | Not started | - |

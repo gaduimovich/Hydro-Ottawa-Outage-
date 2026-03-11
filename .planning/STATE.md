@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 1 context gathered
-last_updated: "2026-03-11T19:53:03.322Z"
+stopped_at: Completed 01-02 KubraClient discovery chain
+last_updated: "2026-03-11T20:11:04.423Z"
 last_activity: 2026-03-11 — Roadmap created
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 3
+  completed_plans: 1
   percent: 0
 ---
 
@@ -50,6 +50,7 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: —
 
 *Updated after each plan completion*
+| Phase 01-scraper-foundation P02 | 20 | 1 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -61,6 +62,8 @@ Recent decisions affecting current work:
 - Stack: httpx (not requests) for sync HTTP with scoped verify=False; stdlib sqlite3 (no ORM); APScheduler BackgroundScheduler; Flask 3.1.x; Chart.js from CDN
 - Architecture: Two separate processes (run_scraper.py + run_api.py) sharing single SQLite file via WAL mode — never start scheduler inside Flask process
 - Identity: Fingerprint hash from (start_time, cause, lat_rounded, lng_rounded) — must be correct before writing row 1
+- [Phase 01-scraper-foundation]: Ottawa bounding box at zoom=8 yields 2 tiles (mercantile); test bound adjusted to 1-16
+- [Phase 01-scraper-foundation]: conftest.py storage import made lazy so kubra tests run before storage module exists
 
 ### Pending Todos
 
@@ -73,6 +76,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11T19:53:03.313Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-scraper-foundation/01-CONTEXT.md
+Last session: 2026-03-11T20:11:04.421Z
+Stopped at: Completed 01-02 KubraClient discovery chain
+Resume file: None
