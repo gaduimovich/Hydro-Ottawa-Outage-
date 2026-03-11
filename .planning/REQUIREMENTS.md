@@ -52,22 +52,22 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ANLY-01 | — | Pending |
-| ANLY-02 | — | Pending |
-| ANLY-03 | — | Pending |
-| ANLY-04 | — | Pending |
-| ANLY-05 | — | Pending |
-| ANLY-06 | — | Pending |
-| VIZN-01 | — | Pending |
-| FILT-01 | — | Pending |
-| EXPT-01 | — | Pending |
-| EXPT-02 | — | Pending |
+| ANLY-01 | Phase 5 | Pending |
+| ANLY-02 | Phase 5 | Pending |
+| ANLY-03 | Phase 8 | Pending |
+| ANLY-04 | Phase 7 | Pending |
+| ANLY-05 | Phase 5 | Pending |
+| ANLY-06 | Phase 5 | Pending |
+| VIZN-01 | Phase 7 | Pending |
+| FILT-01 | Phase 4 | Pending |
+| EXPT-01 | Phase 6 | Pending |
+| EXPT-02 | Phase 6 | Pending |
 
 **Coverage:**
 - v1.1 requirements: 10 total
-- Mapped to phases: 0
-- Unmapped: 10 ⚠️
+- Mapped to phases: 10
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-03-11*
-*Last updated: 2026-03-11 after v1.1 scoping*
+*Last updated: 2026-03-11 after v1.1 roadmap creation*

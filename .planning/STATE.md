@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
-status: defining_requirements
-stopped_at: Defining requirements
+status: ready_to_plan
+stopped_at: Roadmap created — ready to plan Phase 4
 last_updated: "2026-03-11"
-last_activity: 2026-03-11 — Milestone v1.1 started
+last_activity: 2026-03-11 — v1.1 roadmap created (5 phases, 10 requirements mapped)
 progress:
-  total_phases: 0
+  total_phases: 5
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-11)
 
 **Core value:** Reliable, continuous capture of individual outage events so no outage data is lost
-**Current focus:** Defining requirements for v1.1 Analytics
+**Current focus:** Phase 4 — Analytics Foundation
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-11 — Milestone v1.1 started
+Phase: 4 of 8 (Analytics Foundation)
+Plan: — (not yet planned)
+Status: Ready to plan
+Last activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -45,16 +45,24 @@ Progress: [░░░░░░░░░░] 0%
 
 See PROJECT.md Key Decisions table.
 
+Recent decisions affecting v1.1:
+- All aggregation in SQLite (no new Python packages) — keep stack minimal
+- Cal-Heatmap 4.2.4 via CDN only — no npm build step, analytics page only
+- Export uses `stream_with_context` from day one — never retrofit OOM fix
+- ETR accuracy chart requires data quality validation before building — may not ship if coverage < 30%
+
 ### Pending Todos
 
 None.
 
 ### Blockers/Concerns
 
-None.
+- [Phase 8]: ETR data coverage is unknown — must run coverage query against production `outages.db` before planning Phase 8
+- [Phase 5]: Cause code vocabulary (human-readable labels for e.g. "OH_TREE") needs DB audit before cause filter dropdown is built
+- [Phase 5]: Area label strategy (grid labels vs. approximate district names) needs UX decision before area rankings ship
 
 ## Session Continuity
 
 Last session: 2026-03-11
-Stopped at: Defining v1.1 requirements
+Stopped at: Roadmap created for v1.1 Analytics
 Resume file: None
