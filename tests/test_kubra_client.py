@@ -47,21 +47,23 @@ MOCK_CURRENT_STATE = {
 }
 
 MOCK_CONFIGURATION = {
-    "mapConfig": {
-        "layers": [
-            {"id": "uuid-report-001", "type": "cluster"},
-            {"id": "uuid-report-002", "type": "metadata"},
-        ]
+    "config": {
+        "layers": {
+            "data": {
+                "interval_generation_data": [
+                    {"id": "uuid-report-001", "type": "cluster"},
+                    {"id": "uuid-report-002", "type": "metadata"},
+                ]
+            }
+        }
     }
 }
 
 MOCK_TILE_RESPONSE = {
-    "file_data": {
-        "markers": [
-            {"id": "marker-1", "cause": "TREE", "lat": 45.3, "lng": -75.6},
-            {"id": "marker-2", "cause": "EQUIPMENT", "lat": 45.4, "lng": -75.7},
-        ]
-    }
+    "file_data": [
+        {"id": "marker-1", "desc": {"cause": {"orig": "TREE"}}, "geom": {"p": ["oi~sGbczlM"]}},
+        {"id": "marker-2", "desc": {"cause": {"orig": "EQUIPMENT"}}, "geom": {"p": ["g{}sGlmzlM"]}},
+    ]
 }
 
 
@@ -208,19 +210,20 @@ def test_tile_url_qkh():
     """Quadkey '0313102310' produces qkh '013', correct full URL."""
     client = KubraClient()
     quadkey = "0313102310"
-    url = client.build_tile_url("data/path/gen", "layer-uuid", quadkey)
+    url = client.build_tile_url("cluster-data/{qkh}/uuid/data/path/gen", "layer-uuid", quadkey)
 
     # qkh = last 3 chars reversed: "310"[::-1] = "013"
     assert "/013/" in url
     assert url.endswith(f"/{quadkey}.json")
     assert "https://kubra.io/" in url
+    assert "{qkh}" not in url  # template must be resolved
 
     client.close()
 
 
 def test_tile_404_returns_empty(httpx_mock):
     """404 response returns empty list — not an exception."""
-    data_path = "data/path/gen"
+    data_path = "cluster-data/{qkh}/uuid/data/path/gen"
     layer_id = "layer-uuid"
     quadkey = "031310"
 
@@ -236,7 +239,7 @@ def test_tile_404_returns_empty(httpx_mock):
 
 def test_tile_markers_parsed(httpx_mock):
     """200 response with markers returns list of dicts."""
-    data_path = "data/path/gen"
+    data_path = "cluster-data/{qkh}/uuid/data/path/gen"
     layer_id = "layer-uuid"
     quadkey = "031310"
 
@@ -253,7 +256,7 @@ def test_tile_markers_parsed(httpx_mock):
 
 def test_fetch_all_tiles_partial_failure(httpx_mock):
     """Some tiles fail, others succeed; results from successful tiles are returned."""
-    data_path = "data/path/gen"
+    data_path = "cluster-data/{qkh}/uuid/data/path/gen"
     layer_id = "layer-uuid"
     quadkeys = ["031310", "031311", "031312"]
 
@@ -276,12 +279,24 @@ def test_fetch_all_tiles_partial_failure(httpx_mock):
 
 
 def test_ottawa_quadkeys():
-    """mercantile produces reasonable number of quadkeys (4-16) at zoom 8."""
+    """mercantile produces reasonable number of quadkeys at zoom 8."""
     client = KubraClient()
     quadkeys = client.get_ottawa_quadkeys(zoom=8)
 
-    # Ottawa bounding box at zoom 8 produces 2 tiles in practice (research estimate was off)
+    # Ottawa bounding box at zoom 8 produces 2 tiles in practice
     assert 1 <= len(quadkeys) <= 16
+    assert all(isinstance(qk, str) for qk in quadkeys)
+
+    client.close()
+
+
+def test_ottawa_quadkeys_default_zoom():
+    """Default zoom=11 produces ~50 tiles for individual marker resolution."""
+    client = KubraClient()
+    quadkeys = client.get_ottawa_quadkeys()
+
+    # Zoom 11 covers Ottawa with enough granularity for individual markers
+    assert 20 <= len(quadkeys) <= 100
     assert all(isinstance(qk, str) for qk in quadkeys)
 
     client.close()

@@ -171,19 +171,26 @@ window.__kubra__ = {{
 </body></html>
 """
 
+CLUSTER_TEMPLATE = f"cluster-data/{{qkh}}/intid/{GEN_PATH}"
+
 CURRENT_STATE_RESP = {
     "stormcenterDeploymentId": DEPLOYMENT_ID,
     "data": {
         "interval_generation_data": GEN_PATH,
+        "cluster_interval_generation_data": CLUSTER_TEMPLATE,
     },
     "updatedAt": 1773260000000,
 }
 
 CONFIG_RESP = {
-    "mapConfig": {
-        "layers": [
-            {"id": REPORT_UUID},
-        ]
+    "config": {
+        "layers": {
+            "data": {
+                "interval_generation_data": [
+                    {"id": REPORT_UUID},
+                ]
+            }
+        }
     }
 }
 
@@ -197,10 +204,12 @@ def _mock_full_cycle(httpx_mock, gen_path: str = GEN_PATH):
         text=BOOTSTRAP_HTML,
         status_code=200,
     )
+    cluster_tmpl = f"cluster-data/{{qkh}}/intid/{gen_path}"
     state_json = {
         "stormcenterDeploymentId": DEPLOYMENT_ID,
         "data": {
             "interval_generation_data": gen_path,
+            "cluster_interval_generation_data": cluster_tmpl,
         },
         "updatedAt": 1773260000000,
     }
@@ -215,12 +224,12 @@ def _mock_full_cycle(httpx_mock, gen_path: str = GEN_PATH):
         status_code=200,
     )
     OTTAWA_BBOX = (-76.4, 45.1, -75.0, 45.7)
-    tiles = list(mercantile.tiles(*OTTAWA_BBOX, zooms=8))
+    tiles = list(mercantile.tiles(*OTTAWA_BBOX, zooms=11))
     quadkeys = [mercantile.quadkey(t) for t in tiles]
-    gen_path_stripped = gen_path.rstrip("/")
     for qk in quadkeys:
-        suffix = qk[-3:][::-1]
-        url = f"https://kubra.io/{gen_path_stripped}/public/{REPORT_UUID}/{suffix}/{qk}.json"
+        qkh = qk[-3:][::-1]
+        base = cluster_tmpl.replace("{qkh}", qkh)
+        url = f"https://kubra.io/{base}/public/{REPORT_UUID}/{qk}.json"
         httpx_mock.add_response(url=url, status_code=404)
 
 

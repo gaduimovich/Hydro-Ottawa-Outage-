@@ -44,36 +44,45 @@ CURRENT_STATE_RESPONSE = {
 }
 
 CONFIG_RESPONSE = {
-    "mapConfig": {
-        "layers": [
-            {"id": REPORT_UUID},
-        ]
+    "config": {
+        "layers": {
+            "data": {
+                "interval_generation_data": [
+                    {"id": REPORT_UUID},
+                ]
+            }
+        }
     }
 }
 
 MARKER = {
     "id": "marker-001",
-    "start_time": "2026-03-11T14:00:00Z",
-    "cause": "STORMWIND",
-    "crew_status": "ENROUTE",
-    "cust_a": {"val": 5},
-    "etr": "2026-03-11T18:00:00Z",
-    "latitude": 45.3895,
-    "longitude": -75.6972,
-    "n": 1,
+    "desc": {
+        "start_time": "2026-03-11T14:00:00Z",
+        "cause": {"EN-US": "Storm/Wind", "orig": "STORMWIND", "fr-CA": "Tempête"},
+        "crew_status": {"EN-US": "En route", "orig": "ENROUTE", "fr-CA": "En route"},
+        "cust_a": {"val": 5, "mask": 10},
+        "etr": "2026-03-11T18:00:00Z",
+        "n_out": 1,
+        "cluster": False,
+    },
+    "geom": {
+        "p": ["oi~sGbczlM"],  # decodes to (45.38024, -75.66914)
+    },
 }
 
+CLUSTER_TEMPLATE = f"cluster-data/{{qkh}}/intid/{GENERATION_PATH}"
+
 TILE_RESPONSE = {
-    "file_data": {
-        "markers": [MARKER]
-    }
+    "file_data": [MARKER]
 }
 
 
 def _tile_url_for(quadkey: str) -> str:
-    """Construct expected tile URL using qkh transform."""
+    """Construct expected tile URL using cluster generation template."""
     qkh = quadkey[-3:][::-1]
-    return f"https://kubra.io/{GENERATION_PATH}/public/{REPORT_UUID}/{qkh}/{quadkey}.json"
+    base = CLUSTER_TEMPLATE.replace("{qkh}", qkh)
+    return f"https://kubra.io/{base}/public/{REPORT_UUID}/{quadkey}.json"
 
 
 # ---------------------------------------------------------------------------
@@ -118,7 +127,7 @@ def test_full_pipeline(tmp_path, httpx_mock: HTTPXMock):
     # Tile requests — mock all Ottawa quadkeys; first returns a marker, rest 404
     import mercantile
     OTTAWA_BBOX = (-76.4, 45.1, -75.0, 45.7)
-    tiles = list(mercantile.tiles(*OTTAWA_BBOX, zooms=8))
+    tiles = list(mercantile.tiles(*OTTAWA_BBOX, zooms=11))
     quadkeys = [mercantile.quadkey(t) for t in tiles]
 
     first_tile_url = _tile_url_for(quadkeys[0])

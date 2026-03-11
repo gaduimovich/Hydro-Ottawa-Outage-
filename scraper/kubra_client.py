@@ -193,35 +193,42 @@ class KubraClient:
         )
         data = resp.json()
 
-        # Extract layer IDs from mapConfig.layers
+        # Extract layer IDs from config.layers.data.interval_generation_data
         report_uuids: list[str] = []
-        layers = data.get("mapConfig", {}).get("layers", [])
-        for layer in layers:
+        config = data.get("config", data)
+        interval_data = (
+            config.get("layers", {})
+            .get("data", {})
+            .get("interval_generation_data", [])
+        )
+        for layer in interval_data:
             layer_id = layer.get("id")
             if layer_id:
                 report_uuids.append(layer_id)
 
         return {"report_uuids": report_uuids}
 
-    def get_ottawa_quadkeys(self, zoom: int = 8) -> list[str]:
+    def get_ottawa_quadkeys(self, zoom: int = 11) -> list[str]:
         """
         Return quadkeys covering the Ottawa service area at the given zoom level.
 
         Uses Ottawa bounding box (-76.4, 45.1, -75.0, 45.7).
-        Zoom 8 produces approximately 4-9 tiles.
+        Zoom 11 produces ~50 tiles — enough to get individual markers
+        instead of cluster/aggregate data returned at lower zoom levels.
         """
         tiles = list(mercantile.tiles(*OTTAWA_BBOX, zooms=zoom))
         return [mercantile.quadkey(t) for t in tiles]
 
     def build_tile_url(self, data_path: str, layer_id: str, quadkey: str) -> str:
         """
-        Construct tile URL using the qkh transform.
+        Construct tile URL using the cluster generation template.
 
+        data_path is the cluster_generation_template containing a {qkh} placeholder.
         qkh = quadkey[-3:][::-1]  — last 3 chars of quadkey, reversed.
-        Example: "0313102310" -> qkh "013"
         """
         qkh = quadkey[-3:][::-1]
-        return f"https://kubra.io/{data_path}/public/{layer_id}/{qkh}/{quadkey}.json"
+        base = data_path.replace("{qkh}", qkh)
+        return f"https://kubra.io/{base}/public/{layer_id}/{quadkey}.json"
 
     def fetch_tile(self, data_path: str, layer_id: str, quadkey: str) -> list[dict]:
         """
@@ -241,8 +248,12 @@ class KubraClient:
 
         resp.raise_for_status()
         data = resp.json()
-        # Kubra tile JSON structure: {"file_data": {"markers": [...]}}
-        return data.get("file_data", {}).get("markers", [])
+        # Kubra V3 tile JSON: {"file_data": [...]} (list of marker dicts)
+        file_data = data.get("file_data", [])
+        if isinstance(file_data, list):
+            return file_data
+        # Legacy fallback: {"file_data": {"markers": [...]}}
+        return file_data.get("markers", [])
 
     def fetch_all_tiles(
         self, data_path: str, layer_id: str, quadkeys: list[str]

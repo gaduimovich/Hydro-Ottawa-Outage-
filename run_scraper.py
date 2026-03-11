@@ -31,6 +31,26 @@ from scraper.storage import (
 logger = logging.getLogger(__name__)
 
 
+def _decode_polyline_point(encoded: str) -> tuple[float, float]:
+    """Decode the first point from a Google-encoded polyline string."""
+    i, lat, lng = 0, 0, 0
+    for _ in range(2):
+        shift, result = 0, 0
+        while True:
+            b = ord(encoded[i]) - 63
+            i += 1
+            result |= (b & 0x1F) << shift
+            shift += 5
+            if b < 0x20:
+                break
+        delta = ~(result >> 1) if result & 1 else result >> 1
+        if _ == 0:
+            lat += delta
+        else:
+            lng += delta
+    return lat / 1e5, lng / 1e5
+
+
 def make_fingerprint(start_time: str, cause: str | None, lat: float, lng: float) -> str:
     """Generate a 16-char hex fingerprint from (start_time, cause, lat, lng).
 
@@ -84,6 +104,7 @@ def run_once(
         state = client.fetch_current_state(instance_id, view_id)
         deployment_id = state["deployment_id"]
         generation_path = state["generation_path"]
+        cluster_template = state.get("cluster_generation_template") or generation_path
         updated_at = state.get("updated_at")
 
         set_state(conn, "deployment_id", deployment_id)
@@ -148,7 +169,7 @@ def run_once(
 
         all_markers: list[dict] = []
         for report_uuid in report_uuids:
-            markers = client.fetch_all_tiles(generation_path, report_uuid, quadkeys)
+            markers = client.fetch_all_tiles(cluster_template, report_uuid, quadkeys)
             all_markers.extend(markers)
 
         markers_fetched = len(all_markers)
@@ -158,14 +179,22 @@ def run_once(
         # ------------------------------------------------------------------
         active_fingerprints: set[str] = set()
         for marker in all_markers:
-            lat = marker.get("latitude") or marker.get("lat")
-            lng = marker.get("longitude") or marker.get("lng")
-            start_time = marker.get("start_time", "")
-            cause = marker.get("cause")
-            cust_a = marker.get("cust_a", {})
+            desc = marker.get("desc", {})
+
+            # Decode lat/lng from encoded polyline in geom.p
+            lat, lng = None, None
+            geom_points = marker.get("geom", {}).get("p", [])
+            if geom_points:
+                lat, lng = _decode_polyline_point(geom_points[0])
+
+            start_time = desc.get("start_time", "")
+            cause_obj = desc.get("cause")
+            cause = cause_obj.get("orig") if isinstance(cause_obj, dict) else cause_obj
+            cust_a = desc.get("cust_a", {})
             cust_affected = cust_a.get("val") if isinstance(cust_a, dict) else None
-            crew_status = marker.get("crew_status")
-            etr = marker.get("etr")
+            crew_obj = desc.get("crew_status")
+            crew_status = crew_obj.get("orig") if isinstance(crew_obj, dict) else crew_obj
+            etr = desc.get("etr")
 
             if lat is None or lng is None:
                 logger.warning("Marker missing lat/lng — skipping: %s", marker.get("id"))
