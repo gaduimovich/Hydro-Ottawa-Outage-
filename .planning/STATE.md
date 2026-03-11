@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 01-02 KubraClient discovery chain
-last_updated: "2026-03-11T20:11:04.423Z"
+stopped_at: Completed 01-scraper-foundation/01-01-PLAN.md
+last_updated: "2026-03-11T20:12:37.532Z"
 last_activity: 2026-03-11 — Roadmap created
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -51,6 +51,7 @@ Progress: [░░░░░░░░░░] 0%
 
 *Updated after each plan completion*
 | Phase 01-scraper-foundation P02 | 20 | 1 tasks | 7 files |
+| Phase 01-scraper-foundation P01 | 4 | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -64,6 +65,8 @@ Recent decisions affecting current work:
 - Identity: Fingerprint hash from (start_time, cause, lat_rounded, lng_rounded) — must be correct before writing row 1
 - [Phase 01-scraper-foundation]: Ottawa bounding box at zoom=8 yields 2 tiles (mercantile); test bound adjusted to 1-16
 - [Phase 01-scraper-foundation]: conftest.py storage import made lazy so kubra tests run before storage module exists
+- [Phase 01-scraper-foundation]: PRAGMAs excluded from schema.sql; set programmatically in init_db to keep DDL clean
+- [Phase 01-scraper-foundation]: File-based SQLite in tests (tmp_path) required for WAL mode — :memory: does not support WAL
 
 ### Pending Todos
 
@@ -76,6 +79,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11T20:11:04.421Z
-Stopped at: Completed 01-02 KubraClient discovery chain
+Last session: 2026-03-11T20:12:37.530Z
+Stopped at: Completed 01-scraper-foundation/01-01-PLAN.md
 Resume file: None
