@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-03-11T22:17:29.058Z"
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-03-11T22:26:18.829Z"
 last_activity: 2026-03-11 — Roadmap created
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -56,6 +56,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 02-data-lifecycle P01 | 4 | 2 tasks | 6 files |
 | Phase 02-data-lifecycle P02 | 10 | 2 tasks | 4 files |
 | Phase 03-dashboard P01 | 7 | 2 tasks | 7 files |
+| Phase 03-dashboard P02 | 30 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -80,6 +81,9 @@ Recent decisions affecting current work:
 - [Phase 02-data-lifecycle]: Module-level KubraClient reused across scheduler polls — avoids recreating HTTP session per cycle
 - [Phase 03-dashboard]: Flask app factory pattern: create_app(db_path) injects DB path — tests use tmp_path DB
 - [Phase 03-dashboard]: Per-request SQLite via flask.g + teardown_appcontext — thread-safe with WAL mode
+- [Phase 03-dashboard]: Tailwind CDN blocking script in head (no defer/async) to avoid FOUC
+- [Phase 03-dashboard]: URL query params drive filter state so bookmarked URLs work
+- [Phase 03-dashboard]: Leaflet map initialized once, reused per detail panel open via setView + invalidateSize
 
 ### Pending Todos
 
@@ -92,6 +96,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11T22:17:29.057Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-03-11T22:26:15.870Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None
