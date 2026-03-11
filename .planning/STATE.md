@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 2 context gathered
-last_updated: "2026-03-11T20:44:12.589Z"
+stopped_at: Completed 02-data-lifecycle/02-01-PLAN.md
+last_updated: "2026-03-11T20:58:56.313Z"
 last_activity: 2026-03-11 — Roadmap created
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
+  total_plans: 5
+  completed_plans: 4
   percent: 0
 ---
 
@@ -53,6 +53,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01-scraper-foundation P02 | 20 | 1 tasks | 7 files |
 | Phase 01-scraper-foundation P01 | 4 | 2 tasks | 8 files |
 | Phase 01-scraper-foundation P03 | 2 | 1 tasks | 2 files |
+| Phase 02-data-lifecycle P01 | 4 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,9 @@ Recent decisions affecting current work:
 - [Phase 01-scraper-foundation]: File-based SQLite in tests (tmp_path) required for WAL mode — :memory: does not support WAL
 - [Phase 01-scraper-foundation]: run_once() accepts optional conn parameter — enables tests to inspect DB after call without reopening
 - [Phase 01-scraper-foundation]: make_fingerprint() implemented in run_scraper.py not storage.py — storage module is DB-only per architecture
+- [Phase 02-data-lifecycle]: ETR epoch conversion uses datetime.fromisoformat() with Z->+00:00 normalization for Python 3.10 compat
+- [Phase 02-data-lifecycle]: ON CONFLICT DO UPDATE replaces INSERT OR IGNORE in upsert_outage — handles reopen in one statement
+- [Phase 02-data-lifecycle]: detect_resolutions uses batch UPDATE with NOT IN (active_fingerprints) — avoids per-outage round-trips
 
 ### Pending Todos
 
@@ -82,6 +86,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11T20:44:12.579Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-data-lifecycle/02-CONTEXT.md
+Last session: 2026-03-11T20:58:56.311Z
+Stopped at: Completed 02-data-lifecycle/02-01-PLAN.md
+Resume file: None
