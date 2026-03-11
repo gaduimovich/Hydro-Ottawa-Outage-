@@ -19,10 +19,19 @@ MOCK_BOOTSTRAP_HTML = f"""<!DOCTYPE html>
 <head><title>Hydro Ottawa Outages</title></head>
 <body>
 <script>
+  instanceId: '{MOCK_INSTANCE_ID}',
+  viewId: '{MOCK_VIEW_ID}',
+</script>
+</body>
+</html>"""
+
+MOCK_BOOTSTRAP_HTML_JSON = f"""<!DOCTYPE html>
+<html>
+<body>
+<script>
 window.__KUBRA_CONFIG__ = {{
   "instanceId": "{MOCK_INSTANCE_ID}",
-  "viewId": "{MOCK_VIEW_ID}",
-  "apiBase": "https://kubra.io"
+  "viewId": "{MOCK_VIEW_ID}"
 }};
 </script>
 </body>
@@ -30,7 +39,10 @@ window.__KUBRA_CONFIG__ = {{
 
 MOCK_CURRENT_STATE = {
     "stormcenterDeploymentId": "deploy-uuid-1234",
-    "interval_generation_data": "data/path/gen-20240101-120000",
+    "data": {
+        "interval_generation_data": "data/path/gen-20240101-120000",
+        "cluster_interval_generation_data": "cluster-data/{qkh}/intid/data/path/gen-20240101-120000",
+    },
     "updatedAt": 1704110400000,
 }
 
@@ -61,6 +73,23 @@ def test_bootstrap_parse(httpx_mock):
     httpx_mock.add_response(
         url="https://outages.hydroottawa.com",
         text=MOCK_BOOTSTRAP_HTML,
+        status_code=200,
+    )
+
+    client = KubraClient()
+    instance_id, view_id = client.bootstrap()
+
+    assert instance_id == MOCK_INSTANCE_ID
+    assert view_id == MOCK_VIEW_ID
+
+    client.close()
+
+
+def test_bootstrap_parse_json_format(httpx_mock):
+    """Bootstrap also handles JSON-style double-quoted config."""
+    httpx_mock.add_response(
+        url="https://outages.hydroottawa.com",
+        text=MOCK_BOOTSTRAP_HTML_JSON,
         status_code=200,
     )
 

@@ -128,14 +128,14 @@ class KubraClient:
 
         html = resp.text
 
-        # Try to find GUIDs in a JSON config block (window.__KUBRA_CONFIG__ style)
-        # Pattern: "instanceId": "GUID"
+        # Match both JS property (instanceId: 'GUID') and JSON ("instanceId": "GUID") formats
+        guid = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
         instance_match = re.search(
-            r'"instanceId"\s*:\s*"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"',
+            rf"""instanceId['"]*\s*:\s*['"]({guid})['"]""",
             html,
         )
         view_match = re.search(
-            r'"viewId"\s*:\s*"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"',
+            rf"""viewId['"]*\s*:\s*['"]({guid})['"]""",
             html,
         )
 
@@ -168,7 +168,8 @@ class KubraClient:
         data = resp.json()
         return {
             "deployment_id": data["stormcenterDeploymentId"],
-            "generation_path": data["interval_generation_data"],
+            "generation_path": data["data"]["interval_generation_data"],
+            "cluster_generation_template": data["data"].get("cluster_interval_generation_data"),
             "updated_at": data.get("updatedAt"),
         }
 

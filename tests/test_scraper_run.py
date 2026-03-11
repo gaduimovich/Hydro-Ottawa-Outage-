@@ -36,7 +36,10 @@ window.__kubra__ = {{
 
 CURRENT_STATE_RESPONSE = {
     "stormcenterDeploymentId": DEPLOYMENT_ID,
-    "interval_generation_data": GENERATION_PATH,
+    "data": {
+        "interval_generation_data": GENERATION_PATH,
+        "cluster_interval_generation_data": f"cluster-data/{{qkh}}/intid/{GENERATION_PATH}",
+    },
     "updatedAt": 1773260000000,
 }
 
