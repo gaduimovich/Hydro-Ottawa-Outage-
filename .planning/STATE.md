@@ -87,7 +87,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- Fix scraper zoom level to fetch individual markers (scraper/kubra_client.py) — zoom 8 returns clusters, not individual outage markers
+None.
 
 ### Blockers/Concerns
 
