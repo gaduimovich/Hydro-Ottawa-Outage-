@@ -1,0 +1,19 @@
+[project]
+name = "hydro-ottawa"
+version = "0.1.0"
+description = "Hydro Ottawa outage tracker — scraper and dashboard"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28",
+    "mercantile>=1.2",
+    "python-dotenv>=1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-httpx>=0.35",
+]
