@@ -1,0 +1,64 @@
+# Roadmap: Hydro Ottawa Outage Tracker
+
+## Overview
+
+Start by building a working Kubra HTTP client and SQLite schema that correctly captures raw outage markers (Phase 1). Layer in the polling scheduler, outage lifecycle tracking, ETR parsing, and planned/unplanned detection so the scraper accumulates a clean historical record (Phase 2). Once real data exists, build the Flask API and web dashboard to make that history browsable (Phase 3).
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Scraper Foundation** - Kubra discovery chain, HTTP client, SQLite schema, raw outage storage
+- [ ] **Phase 2: Data Lifecycle** - Polling scheduler, outage lifecycle tracking, ETR parsing, planned/unplanned classification
+- [ ] **Phase 3: Dashboard** - Flask API endpoints and web UI for browsing historical outage data
+
+## Phase Details
+
+### Phase 1: Scraper Foundation
+**Goal**: A working Kubra HTTP client that fetches live outage markers and stores raw data in SQLite
+**Depends on**: Nothing (first phase)
+**Requirements**: SCRP-01, SCRP-02, SCRP-03, SCRP-04, SCRP-05, SCRP-10, SCRP-11
+**Success Criteria** (what must be TRUE):
+  1. Running the scraper against live Hydro Ottawa endpoints fetches actual outage marker rows into SQLite
+  2. The SQLite database exists with WAL mode enabled and contains raw Kubra field values verbatim
+  3. SSL errors from outages.hydroottawa.com are suppressed without affecting kubra.io requests; tile 404s return empty results without raising exceptions
+  4. Stable values (instanceId, viewId, deploymentId, report UUIDs) are cached in a scraper_state table and reused across runs
+**Plans**: TBD
+
+### Phase 2: Data Lifecycle
+**Goal**: The scraper runs continuously on a 15-minute schedule and builds a correct historical record of outage events
+**Depends on**: Phase 1
+**Requirements**: SCRP-06, SCRP-07, SCRP-08, SCRP-09
+**Success Criteria** (what must be TRUE):
+  1. The scraper polls every 15 minutes and skips fetch when the data generation path is unchanged
+  2. An outage that appears, updates, and disappears across multiple polls has a single database record with correct first_seen, last_seen, and resolved timestamps
+  3. ETR values are stored and readable for all three Kubra formats: ISO timestamp, "ETR-EXP", and null
+  4. Outages with SO_ cause codes are flagged as planned; all others are flagged as unplanned
+**Plans**: TBD
+
+### Phase 3: Dashboard
+**Goal**: Users can browse the historical outage record through a web interface
+**Depends on**: Phase 2
+**Requirements**: DASH-01, DASH-02, DASH-03, DASH-04, DASH-05
+**Success Criteria** (what must be TRUE):
+  1. User can load the dashboard in a browser and see a chronological list of past outages
+  2. User can filter the timeline to 7d, 30d, 90d, 1y, or a custom date range and see only matching outages
+  3. User can click an outage and see its cause, crew status, ETR, duration, location, and customers affected
+  4. User can see when the scraper last ran successfully (data freshness indicator visible on every page)
+  5. User can tell at a glance whether an outage is planned or unplanned from the timeline
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Scraper Foundation | 0/TBD | Not started | - |
+| 2. Data Lifecycle | 0/TBD | Not started | - |
+| 3. Dashboard | 0/TBD | Not started | - |
