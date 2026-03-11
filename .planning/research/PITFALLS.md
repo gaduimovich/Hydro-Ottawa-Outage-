@@ -1,151 +1,210 @@
 # Pitfalls Research
 
-**Domain:** Web scraper + SQLite historical tracker for Kubra Storm Center outage data
+**Domain:** Adding analytics charts, aggregation queries, calendar heatmap, and data export to existing Flask/SQLite outage dashboard
 **Researched:** 2026-03-11
-**Confidence:** MEDIUM — Kubra-specific pitfalls verified from community scrapers (fgregg/kubra, openkentuckiana/kubra-scraper, open-austin/energy-outage); general scraper/SQLite patterns verified from multiple sources
+**Confidence:** HIGH — SQLite/Flask/Chart.js pitfalls verified from official docs and community sources; ETR accuracy pitfalls derived from schema analysis + known Kubra edge cases
 
 ---
 
 ## Critical Pitfalls
 
-### Pitfall 1: Outage Identity and Lifecycle Tracking Without a Stable ID
+### Pitfall 1: Aggregation Queries Without Indexes Scan the Entire Table
 
 **What goes wrong:**
-Kubra individual outage markers do not have a guaranteed stable unique ID across polling cycles. Two poll cycles may contain the same physical outage represented as different objects (different internal IDs, or no ID at all), causing the tracker to create duplicate outage records rather than updating the existing lifecycle. The historical record becomes fragmented and unusable — counts double, durations are wrong, "first seen" timestamps are incorrect.
+Analytics queries — `GROUP BY cause`, `GROUP BY DATE(start_time)`, `COUNT(*)` over time ranges — run as full table scans because the existing schema only has indexes on `fingerprint`, `scraped_at`, and `start_time`. As outage history accumulates (months of 15-minute polls), queries that join `outages` to `outage_snapshots` and group/filter take seconds rather than milliseconds. The dashboard feels fine in development with a small dataset and degrades silently in production.
 
 **Why it happens:**
-Developers assume the data model has a primary key they can rely on (like a database row ID). Kubra's cluster tile JSON is a live snapshot, not a changelog. Field values like lat/lng, start_time, and cause are the only stable anchors. Without a deliberate identity resolution strategy at insertion time, every poll snapshot looks like new data.
+The v1.0 schema was designed for the timeline (ORDER BY `scraped_at DESC` + pagination). Analytics queries access different columns (`cause`, `is_planned`, `resolved_at`) and different join paths. Developers assume existing indexes will cover new query patterns because the columns were already indexed for something.
 
 **How to avoid:**
-Design a composite natural key for identity before writing a single row to SQLite. Candidates: `(start_time, lat, lng)` or `(start_time, cause, lat_rounded, lng_rounded)`. Store a `fingerprint` hash of these stable fields. On each poll, match incoming markers against existing open outages by fingerprint, then update rather than insert. Only create a new record when no fingerprint match exists.
+Run `EXPLAIN QUERY PLAN` on every new analytics query before shipping. Add composite indexes specifically for analytics access patterns:
+```sql
+CREATE INDEX idx_outages_cause ON outages(cause);
+CREATE INDEX idx_outages_is_planned ON outages(is_planned);
+CREATE INDEX idx_outages_resolved_at ON outages(resolved_at);
+-- Composite for ETR accuracy queries joining outage_snapshots:
+CREATE INDEX idx_outage_snapshots_fp_etr ON outage_snapshots(fingerprint, etr_timestamp);
+```
+Run `ANALYZE` after adding indexes so the query planner has current statistics.
 
 **Warning signs:**
-- Outage count for a single day far exceeds what the Hydro Ottawa outage map showed
-- Duplicate outages in SQLite with slightly different `first_seen` but identical `start_time` and coordinates
-- Outage durations appear shorter than expected (new record on every cycle)
+- Any analytics endpoint takes >200ms in development with a full year of data
+- `EXPLAIN QUERY PLAN` shows `SCAN TABLE outages` without `USING INDEX`
+- Dashboard slows down progressively as the database grows
 
 **Phase to address:**
-Data ingestion / scraper core (Phase 1 or equivalent foundation phase)
+Analytics foundation phase (before any chart endpoints are built)
 
 ---
 
-### Pitfall 2: Missing Short-Duration Outages Due to Polling Interval
+### Pitfall 2: ETR Accuracy Numerics Are Silently Wrong When ETR Is NULL or ETR-EXP
 
 **What goes wrong:**
-A 15-minute polling interval means any outage that starts and resolves between two poll cycles is never recorded. On Kubra, the `currentState` refresh cycle is typically a few minutes — meaning outages can appear and disappear in the source data between your polls. The historical record has a structural blind spot: brief outages (under 15 min) are invisible.
+ETR accuracy = `etr_timestamp - resolved_at`. This calculation silently returns NULL for every row where `etr_timestamp` is NULL (not yet estimated) or where `etr` is `"ETR-EXP"` (promise expired). If the query does not filter these rows out before averaging, the average accuracy metric is computed over a fraction of the dataset without any warning. Charts show plausible-looking numbers that are actually wrong.
 
 **Why it happens:**
-Polling interval is chosen for operational convenience (rate limiting, server load) without considering the data completeness implications. Kubra updates every few minutes but the scraper only checks every 15. No one notices the gap until doing post-event analysis.
+SQL `AVG()` ignores NULLs silently. `ETR-EXP` rows have `etr_type = 'etr_exp'` and `etr_timestamp = NULL`. Developers write `AVG(etr_timestamp - resolved_at)` and it appears to work — but is only averaging the subset of outages that had a concrete ETR.
 
-**How to avoid:**
-Accept the blind spot explicitly and document it in the dashboard. Do not claim "all outages" — claim "outages visible during polling windows." Add a metadata note in the UI: "Outages shorter than ~15 minutes may not appear." Consider whether a tighter polling interval (5 min) is feasible without causing load concerns — Kubra is a public S3/CDN endpoint so rate limiting is not a major concern.
+How to avoid:
+Always be explicit about which rows contribute to ETR accuracy:
+```sql
+SELECT
+    COUNT(*) FILTER (WHERE etr_timestamp IS NOT NULL AND resolved_at IS NOT NULL) AS with_etr,
+    COUNT(*) FILTER (WHERE etr IS NULL) AS no_etr,
+    COUNT(*) FILTER (WHERE etr_type = 'etr_exp') AS etr_expired,
+    AVG(CAST(etr_timestamp AS REAL) - CAST(resolved_at AS REAL))
+        FILTER (WHERE etr_timestamp IS NOT NULL AND resolved_at IS NOT NULL) AS avg_accuracy_seconds
+FROM outages o
+JOIN outage_snapshots os_latest ON ...
+```
+Display coverage rate alongside accuracy metric: "ETR accuracy measured for X of Y outages (Z% had usable ETR)." Omit the chart or show a disclaimer when coverage is below 30%.
 
 **Warning signs:**
-- Post-incident reports from Hydro Ottawa mention outages that do not appear in your database
-- Outage duration distribution shows a suspicious cliff at the 15-minute mark
+- ETR accuracy chart renders for all time periods even when the data is sparse
+- Calculated average accuracy appears artificially low (ETR-EXP rows would skew toward "very late" if miscounted)
+- No denominator/coverage number shown alongside the average
 
 **Phase to address:**
-Scraper core design (Phase 1), Dashboard disclaimer copy (Dashboard phase)
+ETR accuracy chart phase; the calculation logic should have a dedicated test for each `etr_type` value.
 
 ---
 
-### Pitfall 3: Stale `currentState` Cache Causing Repeated Processing of Old Data
+### Pitfall 3: Calendar Heatmap Breaks at Density Extremes
 
 **What goes wrong:**
-The scraper's change-detection logic compares `interval_generation_data` paths from `currentState` to decide whether new data exists. If this comparison is implemented incorrectly (e.g., checking the wrong field, caching the value in memory across restarts), the scraper either re-processes old data on every poll or permanently skips new data after a restart.
+Two failure modes at opposite ends:
+1. **Empty day cells show as zero but zero ≠ no data.** A day with zero recorded outages could mean "no outages occurred" or "the scraper was down." Displaying zero as green is misleading — a scraper downtime day looks like a good reliability day.
+2. **High-density days break color scale.** If one major storm produces 300 outages in a day and typical days have 1–5, a linear color scale makes all non-storm days look identical (near-zero shade). The heatmap becomes a binary storm/no-storm indicator with no gradation.
 
 **Why it happens:**
-`currentState` returns multiple generation paths. It is easy to cache `updatedAt` (epoch millis) rather than the full `interval_generation_data` path, or to compare only the top-level path and miss sub-paths that changed. After a scraper restart, the in-memory cache is gone — the scraper re-processes everything or skips to "latest" without knowing what it already has.
+Heatmap implementations assume continuous data coverage and linear distribution. Both assumptions fail for outage data: coverage has gaps, and distribution is highly skewed (power-law-like: most days quiet, rare storm days extreme).
 
 **How to avoid:**
-Persist the last-seen `interval_generation_data` path to SQLite (a `scraper_state` table), not in memory. On startup, read from SQLite to resume where polling left off. Compare the full path string for change detection, not just `updatedAt`. Add a test: after restarting the scraper, verify it does not duplicate records from the pre-restart period.
+- Join calendar data against `snapshots` to distinguish "zero outages but scraper active" from "no scraper data" — render missing-data days with a distinct hatch or gray color.
+- Use a log or square-root scale for the color mapping instead of linear: `Math.log1p(count)` normalizes the distribution without losing gradation on quiet days.
+- Cap the color scale at the 95th percentile of daily counts to prevent one outlier storm day from washing out all others.
 
 **Warning signs:**
-- Duplicate records in the database with identical content but different `scraped_at` timestamps, clustered around scraper restart times
-- The scraper logs "new data found" on every poll even during quiet periods
+- Any scraper downtime period (e.g., the gap when the power went out) shows as zero-outage (green) rather than missing-data (gray)
+- All non-storm days are the same color on the heatmap
+- A single major storm day completely dominates the color scale
 
 **Phase to address:**
-Scraper core / state management (Phase 1)
+Calendar heatmap phase; the scraper-downtime gap detection is a prerequisite.
 
 ---
 
-### Pitfall 4: Scraper Infrastructure Goes Down During the Events You Are Trying to Capture
+### Pitfall 4: Chart.js Rendering Locks the Browser with Undownsampled Time-Series Data
 
 **What goes wrong:**
-Ottawa ice storms and major weather events are exactly when power goes out at the location running the scraper. The scraper records nothing during the peak of the event — the most historically interesting data is missing.
+A frequency chart that plots daily outage counts for 1 year renders ~365 data points — fine. But the same chart rendered with hourly buckets for 90 days is ~2,160 points, and hourly for 1 year is ~8,760 points. With Chart.js animations enabled and no `parsing: false`, the browser main thread stalls for 2–5 seconds rendering the chart. Adding tooltips with rich data makes it worse. Users on lower-end hardware see the tab freeze briefly on every filter change.
 
 **Why it happens:**
-The project is scoped as local-first but the problem is self-referential: the infrastructure that monitors power outages is vulnerable to power outages.
+Chart.js renders synchronously on the main thread. Animations are enabled by default. Developers test with current data (small date range) and don't test the worst case (1y hourly).
 
 **How to avoid:**
-Design for cloud deployment from the start even if deploying locally initially. Use environment variables and a `requirements.txt` / `pyproject.toml` so the scraper can be moved to a VPS or cloud service in one step. Keep cloud-readiness as a non-functional requirement tracked from Phase 1. As a short-term mitigation: run on a laptop with a UPS or a machine on a different circuit. Document the deployment gap openly.
+- Disable animations by default: `animation: false` for all analytics charts.
+- Set `parsing: false` and provide data already in Chart.js internal format (sorted `{x, y}` objects).
+- Cap the maximum number of data points returned from the API at 500. On the server side, choose the bucket size (hourly vs. daily vs. weekly) based on the requested time range: `<7d → hourly`, `7–90d → daily`, `>90d → weekly`.
+- Never let the frontend decide bucket size without a backend cap.
 
 **Warning signs:**
-- A major Ottawa storm event has no entries in the database for a multi-hour window
-- Scraper process requires manual restart after system sleep/reboot
+- Chart re-renders cause noticeable jank when the filter changes
+- Chrome DevTools shows JS execution time >100ms on chart `update()` calls
+- The charts feel fast in dev (small SQLite file) but slow after months of data
 
 **Phase to address:**
-Scraper core (design constraint), Deployment phase (remediation)
+Frequency chart phase; bucket-size selection logic must be in the API layer, not the frontend.
 
 ---
 
-### Pitfall 5: ETR Field Parsing Breaks on Edge Cases and Silent Corruption
+### Pitfall 5: CSV Export Loads Entire Result Set Into Memory
 
 **What goes wrong:**
-The ETR field from Kubra has at least three formats: ISO 8601 timestamp string, the string `"ETR-EXP"` (expired), and `null` (not yet estimated). A naive parser that assumes ISO strings will silently corrupt or crash on the non-ISO values. Worse, if a fourth undocumented format appears (e.g., a relative duration, a localized string), the parser stores garbage without error.
+A naive CSV export fetches all matching rows into a Python list, formats them, and returns the entire string as a Flask response. With a year of 15-minute polling and multiple outage snapshots per outage, a full export can be 50,000+ rows. Loading this into memory spikes RAM, holds the SQLite connection open for the full duration, and blocks the process while serializing. Under the default Flask development server, this hangs all other requests.
 
 **Why it happens:**
-Initial development tests against real data that happens to have ISO ETRs. The edge cases only appear later. The `"ETR-EXP"` sentinel is a non-standard string that looks like a bug but is intentional.
+`db.execute(sql).fetchall()` followed by `csv.writer` writing to a `StringIO` is the obvious pattern. It works for small datasets. Nobody tests the full-year export.
 
 **How to avoid:**
-Build a defensive ETR parser from day one with explicit handling for each known format and a fallback that stores the raw string in a separate `etr_raw` column rather than dropping the value. Write unit tests against each known variant: ISO timestamp, `"ETR-EXP"`, `null`, and an unknown string. Log a warning (not an exception) when an unrecognized format is encountered so new formats surface quickly.
+Use Flask's streaming response with a generator:
+```python
+from flask import Response, stream_with_context
+import csv, io
+
+def generate_csv(db, from_epoch, to_epoch):
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(HEADERS)
+    yield buf.getvalue()
+    buf.truncate(0); buf.seek(0)
+
+    cursor = db.execute(EXPORT_SQL, (from_epoch, to_epoch))
+    for row in cursor:
+        writer.writerow(row)
+        yield buf.getvalue()
+        buf.truncate(0); buf.seek(0)
+
+@app.route("/export.csv")
+def export_csv():
+    db = get_db()
+    return Response(
+        stream_with_context(generate_csv(db, from_epoch, to_epoch)),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=outages.csv"}
+    )
+```
+Iterate the cursor row-by-row. Never call `.fetchall()` in an export endpoint.
 
 **Warning signs:**
-- ETR columns in SQLite contain `None`, `NaN`, or `0` for records that should have ETR values
-- Analysis of ETR accuracy is impossible because the column type is inconsistent
+- Export endpoint takes >10 seconds for large date ranges
+- Flask process RAM spikes during export
+- Other dashboard requests time out while an export is in progress
 
 **Phase to address:**
-Scraper core / data modeling (Phase 1)
+Data export phase; streaming must be the initial implementation, not a retrofit.
 
 ---
 
-### Pitfall 6: Quadkey URL Pattern Breaks When There Are No Active Outages in a Tile
+### Pitfall 6: New Analytics Routes Break Existing Filter State in URL Params
 
 **What goes wrong:**
-Kubra tile JSON files for cluster quadkeys only exist when there are active outages in that tile. A 404 from the tile URL is not an error — it is a valid "no outages here" signal. A scraper that treats 404 as an error will generate noisy failure logs, potentially trigger circuit-breaker logic, and may skip re-checking tiles after raising an exception.
+The v1.0 dashboard uses URL query params (`?range=30d`, `?from=...&to=...`) for shareable filter state. New analytics pages that add their own params (`?cause=...`, `?granularity=1hr`) can conflict with or stomp on the existing param-parsing logic if `epoch_range_from_params()` is called on routes that now have additional params it does not understand. A missing guard raises a `ValueError` ("Unknown range preset") on a valid analytics URL.
 
 **Why it happens:**
-Standard HTTP error handling treats 4xx as failures. The semantic inversion (404 = success/empty) is counter-intuitive and easy to miss when the scraper is developed during a period of active outages.
+`epoch_range_from_params()` is written to be called on any route, but analytics routes may legitimately have params that the existing function treats as invalid range presets. The function raises on unrecognised `range=` values rather than ignoring them.
 
 **How to avoid:**
-Explicitly handle HTTP 404 from tile URLs as an empty result, not an error. Document this in code comments. Test the tile fetcher with a mock that returns 404 and verify it returns an empty list, not an exception. This was a known pattern in open-austin/energy-outage and fgregg/kubra implementations.
+Extend `epoch_range_from_params()` to also accept the new granularity presets (`1hr`, `6hr`, `12hr`, `1d`, `3d`) in `_PRESET_DAYS` before adding any routes that use them. Add a test: verify all existing 7d/30d/90d/1y presets still work after the new presets are added. Analytics-specific params (`cause`, `granularity`) should be parsed by their own helpers, separate from the range parser.
 
 **Warning signs:**
-- Logs full of 404 error messages during quiet periods
-- The scraper stops polling tiles after the first quiet cycle
+- Existing timeline filter links return 400 errors after adding a new analytics route
+- `epoch_range_from_params()` receives unexpected `range=` values from analytics pages
+- Tests for `epoch_range_from_params()` were not run after adding new routes
 
 **Phase to address:**
-Scraper core (Phase 1)
+Granular time filter phase (first analytics phase); must be backward-compatible.
 
 ---
 
-### Pitfall 7: SSL Verification Disabled Without Scope Limit
+### Pitfall 7: Area Rankings Are Geographically Inaccurate Due to Approximate Coordinates
 
 **What goes wrong:**
-The `outages.hydroottawa.com` SSL certificate can fail verification, so `verify=False` is needed for that host. If this is applied globally to all requests rather than scoped to the specific host, the scraper silently disables certificate verification for all downstream requests, including kubra.io and S3 — creating a security blind spot and suppressing legitimate SSL warnings about other hosts.
+Kubra outage coordinates are approximate lat/lng (rounded to 4 decimal places in the schema: `lat_rounded`, `lng_rounded`). Using these coordinates to derive neighbourhood names via reverse geocoding, or grouping outages by rounded coordinate buckets, produces results that don't match real Ottawa neighbourhoods. Two outage records 50 metres apart in real life may fall into different coordinate buckets. Rankings based on these buckets are misleading.
 
 **Why it happens:**
-`verify=False` is the quickest fix and is applied to a shared `requests.Session` object used everywhere rather than scoped to the specific problematic domain.
+The schema stores `lat_rounded` and `lng_rounded` for deduplication purposes — this is the right column for identity, but not for geographic display. Developers use whichever coordinate column is convenient for the area ranking without thinking about what "area" means.
 
 **How to avoid:**
-Use separate `requests.Session` objects: one with `verify=False` strictly for `outages.hydroottawa.com` (bootstrap config fetch only), and a default session with `verify=True` for all kubra.io and S3 requests. Log a visible warning at startup when `verify=False` mode is active for the Ottawa host.
+For area rankings, do not attempt reverse geocoding to street-level accuracy — the data does not support it. Instead, use a coarser geographic grouping (e.g., 0.05-degree lat/lng grid cells, roughly 3–5km), give those cells neutral labels ("Area NW-1"), or use the `cause` breakdown as a proxy for area segmentation. Explicitly document in the UI: "Areas are approximate. Coordinate precision is ~100m." Do not label clusters as specific Ottawa neighbourhoods.
 
 **Warning signs:**
-- A single session object shared across all hosts in the codebase
-- No SSL warnings at startup despite known cert issues
+- Area ranking shows the same physical location as two different "areas"
+- Neighbourhood labels appear on rankings despite the data not having neighbourhood fields
+- Outages at a known problematic intersection are split across multiple area buckets
 
 **Phase to address:**
-Scraper core (Phase 1)
+Area rankings phase; the geographic precision limitation should be documented in the dashboard before rankings are implemented.
 
 ---
 
@@ -153,11 +212,11 @@ Scraper core (Phase 1)
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| Store all data in a single `outages` table, no lifecycle separation | Simpler schema, faster MVP | Can't distinguish "same outage, updated" from "new outage"; duration calculation becomes guesswork | Never — lifecycle tracking is the core value of this project |
-| Poll all quadkeys at every cycle regardless of whether `currentState` changed | Simpler control flow | 4x–10x unnecessary S3 requests; burns through any rate limits faster | Never — `currentState` change detection is designed exactly for this |
-| Parse all Kubra fields as strings | Avoids type mismatch errors | Breaks aggregation queries (sum, avg) in SQLite and Pandas; ETR accuracy analysis impossible | Only acceptable as a transitional measure while building the typed parser |
-| In-memory state for "last seen generation" | No SQLite reads on startup | Entire dedup state lost on every restart; restarts cause duplicate records | Never — state must be persisted |
-| Skip `planned_outage` flag (SO_ cause codes) | Simpler schema | Planned outages distort reliability metrics; can't filter them in dashboard | Only acceptable if dashboard explicitly states "includes planned outages" |
+| Inline SQL in route handlers instead of `queries.py` | Faster to write one-off analytics queries | Analytics queries become untestable; no single place to add indexes or optimize | Never — all SQL belongs in `queries.py` |
+| `fetchall()` in export endpoints | Simpler code, works with small datasets | OOM crash on large exports; blocks all requests | Never — streaming is equally simple to write once |
+| Linear color scale in heatmap | One line of code | Storm outliers dominate; all normal days look identical | Acceptable for MVP only if a note states "scale may be dominated by storm events" |
+| `animation: false` deferred to "optimization later" | Looks more polished in demos | Breaks on large datasets; requires retrofit across all chart configs | Never — disable animations from the start |
+| Hardcoding `GROUP BY DATE(scraped_at/86400)` without index | Quick daily aggregation | Full table scan on every chart load | Never — add index before shipping first analytics query |
 
 ---
 
@@ -165,11 +224,12 @@ Scraper core (Phase 1)
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| Kubra `currentState` API | Treating `updatedAt` as the change signal | Compare the full `interval_generation_data` path string; `updatedAt` can increment without meaningful data change |
-| Kubra S3 tile URLs | Constructing URLs manually from quadkeys without the reversed-last-3-chars transform | Use the documented URL construction rule: last 3 chars of quadkey, reversed, as the subdirectory segment |
-| `outages.hydroottawa.com` SSL | Applying `verify=False` globally | Scope `verify=False` only to the hydroottawa.com bootstrap request |
-| Kubra tile 404s | Raising exception on 404 | Return empty list; 404 is "no outages in this tile" |
-| ETR field | Passing directly to `datetime.fromisoformat()` | Defensive parser with explicit branches for ISO string, `"ETR-EXP"`, `null`, and unknown fallback |
+| Chart.js + Flask JSON API | Returning raw ISO timestamp strings for time-axis data | Return epoch milliseconds; Chart.js time scale expects ms, not seconds or ISO strings |
+| Chart.js time axis | Not setting `type: 'time'` on x-axis with time-series data | Explicitly set `scales.x.type = 'time'`; without it, timestamps render as numbers |
+| SQLite `AVG()` on epoch diffs | Assuming AVG ignores nulls silently in a benign way | It does ignore nulls — but silently inflates or deflates the metric; always show N alongside AVG |
+| Flask `stream_with_context` | Forgetting `stream_with_context` wrapper on generator responses | Without it, request context (and therefore `get_db()`) disappears mid-stream, causing 500 errors |
+| CSV quoting | Not using Python `csv.writer` — using manual f-string formatting | `cause` field values can contain commas (e.g., "ANIMAL, SQUIRREL"); `csv.writer` handles quoting correctly |
+| Cause filter + URL params | Adding `cause=` filter that conflicts with reserved param names | Audit all existing param names before adding new ones; `range`, `from`, `to`, `page` are taken |
 
 ---
 
@@ -177,10 +237,11 @@ Scraper core (Phase 1)
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Fetching all quadkeys unconditionally on every poll | High request volume during quiet periods; redundant S3 reads | Gate quadkey fetch behind `currentState` change detection | Immediately at scale; subtle in dev where there are few tiles |
-| No index on `outage_fingerprint` or `(lat, lng, start_time)` | Dashboard queries slow as history grows | Add index at table creation; do not retrofit later | ~10k+ rows; noticeable at 6 months of history |
-| Dashboard runs aggregation queries on every page load | Page load time grows linearly with history | Pre-aggregate summary stats into a `daily_stats` table; refresh after each scrape cycle | After ~3-6 months of 15-minute data |
-| Storing full raw JSON tile response per poll cycle | Database grows very large quickly | Only store normalized outage fields; keep raw JSON in a separate debug table or not at all | After 1 week of polling |
+| No index on `outages.cause` for cause-breakdown queries | `GROUP BY cause` scans all rows | `CREATE INDEX idx_outages_cause ON outages(cause)` | ~5,000 rows — noticeable after 2–3 months of polling |
+| Computing calendar heatmap without bounding the date range | Query spans entire table for "all time" view | Always require a date range param; default to 1 year max | Immediately on full-table GROUP BY DAY without index |
+| Chart.js rendering >500 data points with animations | Browser jank on filter change | Cap API response at 500 points; disable animations | Noticeable at 90d hourly (~2,160 points); severe at 1y hourly (~8,760 points) |
+| Duration histogram with no bucket boundaries | Histogram buckets computed in Python from all rows in memory | Pre-define bucket edges server-side; use SQL CASE to bin | ~10,000 outages; each histogram render fetches all durations |
+| Fetching raw_json in analytics queries | raw_json is large; joining outage_snapshots to get it for analytics is wasteful | Analytics queries should never SELECT raw_json | Every query that touches outage_snapshots; raw_json is stored but should be excluded from analytics selects |
 
 ---
 
@@ -188,9 +249,9 @@ Scraper core (Phase 1)
 
 | Mistake | Risk | Prevention |
 |---------|------|------------|
-| `verify=False` globally | MITM attack on kubra.io or S3 responses silently accepted | Scope `verify=False` to hydroottawa.com bootstrap only |
-| Logging full HTTP responses at DEBUG level indefinitely | Response bodies written to disk; disk exhaustion after weeks | Log only status codes and byte counts in production; use rotating log files |
-| No input validation on dashboard search/filter parameters | SQLite injection via URL parameters | Use parameterized queries everywhere; never f-string SQL |
+| f-string SQL with cause filter value | SQLite injection via `?cause=` URL param | Always use parameterized queries: `WHERE o.cause = ?` not `WHERE o.cause = '{cause}'` |
+| No output escaping in CSV cause field | Cause values written directly to CSV; formula injection if opened in Excel | Python `csv.writer` handles quoting; never build CSV strings manually |
+| Unbounded export without date range validation | Exporting entire database history in one request; denial-of-service possible | Enforce max export range (e.g., 1 year); return 400 if range exceeds limit |
 
 ---
 
@@ -198,23 +259,26 @@ Scraper core (Phase 1)
 
 | Pitfall | User Impact | Better Approach |
 |---------|-------------|-----------------|
-| Showing outage counts without clarifying "15-min polling may miss short outages" | Users trust the data as complete; misleading for reliability analysis | Add a data completeness disclaimer on every chart |
-| Displaying raw ETR values without normalized format | ETR-EXP, null, and ISO strings all appear mixed in timeline | Normalize display: "Not estimated", "Expired", or formatted datetime — never raw strings |
-| "Area ranking" calculated from outage count only | High-density areas rank worse simply because more outages are reportable there | Offer ranking by both raw count and customers-affected; let user switch |
-| Timezone not displayed on all timestamps | Users in EDT vs EST see different times than stored UTC | Store UTC, display with explicit Ottawa timezone label everywhere |
+| ETR accuracy chart with no coverage indicator | User assumes accuracy is measured over all outages; actually measured over 30% with valid ETR | Always show "Measured for N outages (X%)" below the ETR accuracy chart |
+| Calendar heatmap scraper-downtime days shown as zero outages | Gap periods look like reliable days; misleading for any reliability analysis | Distinguish zero-outage days from no-data days using a different color/hatch |
+| Duration histogram with open-ended last bucket | "24h+" bucket hides storm outliers; user can't see how long the worst outages were | Show longest outlier as a tooltip or annotation; don't hide tail data |
+| Cause filter with raw Kubra cause codes | "OH_TREE" is not user-readable; users don't know what to filter by | Map Kubra cause codes to human labels before rendering filter options |
+| Granular time presets (1hr, 6hr) mixed with date-range presets (7d, 30d) | Users confused about what the filter controls | Group presets by type: "Recent" (1hr–3d) vs "Historical" (7d–1y); separate UI sections |
 
 ---
 
 ## "Looks Done But Isn't" Checklist
 
-- [ ] **Outage lifecycle tracking:** The scraper inserts records — verify it also updates existing open outages on subsequent polls and marks them resolved when they disappear
-- [ ] **ETR accuracy analysis:** ETR column is populated — verify it correctly handles `ETR-EXP`, `null`, and ISO string variants without silent nulling
-- [ ] **Change detection:** `currentState` is polled — verify scraper does NOT re-fetch tile data when generation path is unchanged
-- [ ] **SSL scoping:** `verify=False` is present — verify it is NOT applied to kubra.io or S3 requests
-- [ ] **Planned outage flag:** `cause` field is stored — verify SO_ prefix codes are correctly flagged as `is_planned=True`
-- [ ] **Scraper state persistence:** Scraper runs successfully — verify it resumes from last seen generation path after restart without creating duplicates
-- [ ] **Dashboard timezone:** Timestamps display correctly — verify Ottawa local time (EDT/EST) is shown, not UTC
-- [ ] **404 handling:** Scraper fetches tiles — verify 404 responses return empty list, not logged as errors
+- [ ] **ETR accuracy chart:** Chart renders — verify it shows coverage rate (N of M outages had usable ETR) alongside the average
+- [ ] **Calendar heatmap:** Heatmap displays — verify scraper-downtime periods are marked as no-data, not zero
+- [ ] **Calendar heatmap color scale:** Colors vary — verify a single storm day does not wash out all other days (use log scale)
+- [ ] **Frequency chart:** Chart loads — verify bucket size is chosen server-side based on range, and data points are capped at 500
+- [ ] **CSV export:** Download works — verify the export uses streaming (generator + `stream_with_context`), not `fetchall()`
+- [ ] **CSV export cause field:** CSV downloads — verify cause values with commas are properly quoted (use `csv.writer`, not f-strings)
+- [ ] **Cause filter:** Filter applies — verify `?cause=` uses parameterized SQL, not string interpolation
+- [ ] **Granular time presets:** New presets appear — verify existing 7d/30d/90d/1y presets still work after adding 1hr/6hr/12hr/1d/3d
+- [ ] **Area rankings:** Rankings display — verify coordinate precision limitation is documented; no neighbourhood names claimed
+- [ ] **All analytics indexes:** Queries are fast in dev — run `EXPLAIN QUERY PLAN` on each analytics query with production-scale data
 
 ---
 
@@ -222,11 +286,11 @@ Scraper core (Phase 1)
 
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| Outage identity fragmentation (duplicate records) | HIGH | Write a migration script to detect and merge duplicates by fingerprint; manual review required for ambiguous cases; lost duration data cannot be recovered |
-| Stale generation state after restart (duplicates) | LOW | Run deduplication query against fingerprints; clear `scraper_state` table and let the next poll rebuild it |
-| Missing data during scraper downtime | HIGH | Cannot be recovered retroactively from Kubra — data is only live; historical gap must be documented with timestamp range |
-| ETR column corruption from bad parser | MEDIUM | Write a repair migration using `etr_raw` column (if preserved); re-parse with corrected logic |
-| Global `verify=False` deployed | LOW | Scope to hydroottawa.com session and redeploy; no data loss |
+| Missing analytics indexes shipped to production | LOW | `CREATE INDEX` is non-blocking in SQLite WAL mode; add indexes in a migration, run `ANALYZE`, redeploy |
+| ETR accuracy chart with incorrect denominator | LOW | Fix the SQL filter, no data migration needed; add test to prevent regression |
+| CSV export OOM crash in production | MEDIUM | Hotfix the export endpoint to use streaming; restart Flask process; no data loss |
+| Calendar heatmap showing downtime as zero-outage | MEDIUM | Requires adding a scraper-activity check to the heatmap query; surface area is contained to one query function |
+| Cause filter SQL injection vulnerability | HIGH | Emergency patch; audit all other filter params for same pattern; no data loss if caught quickly |
 
 ---
 
@@ -234,29 +298,29 @@ Scraper core (Phase 1)
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| Outage identity / lifecycle tracking | Foundation / data model phase | Fingerprint dedup test: run scraper twice against same source data, verify zero new records on second run |
-| Missing short-duration outages | Foundation phase (accept and document) | Dashboard disclaimer present; polling interval documented |
-| Stale `currentState` cache | Foundation / scraper core phase | Restart scraper mid-session, verify no duplicate records appear |
-| Scraper downtime during events | Foundation (design constraint) + Deployment phase | Cloud deploy runbook exists; scraper has systemd/process restart on failure |
-| ETR edge cases | Foundation / data model phase | Unit tests cover ETR-EXP, null, ISO string, and unknown string variants |
-| Quadkey 404 handling | Foundation / scraper core phase | Mock 404 test returns empty list without exception |
-| SSL scoping | Foundation / scraper core phase | Integration test confirms kubra.io requests use `verify=True` |
+| Aggregation queries without indexes | Analytics foundation (Phase 1 of v1.1) | `EXPLAIN QUERY PLAN` shows index usage for every analytics query |
+| ETR accuracy NULL/ETR-EXP silent miscounting | ETR accuracy chart phase | Unit test: query with known mix of null/etr-exp/valid rows; verify coverage denominator matches |
+| Calendar heatmap density extremes | Calendar heatmap phase | Manual test: inject a simulated downtime gap; verify it renders as no-data, not zero |
+| Calendar heatmap color scale outlier domination | Calendar heatmap phase | Test with synthetic data including a 10x spike day; verify other days still show gradation |
+| Chart.js large dataset browser lock | Frequency chart phase | Load test with 1y hourly data; verify no jank; check JS execution time in DevTools |
+| CSV export memory spike | Data export phase | Export 1y date range; verify Flask process RAM stays flat; verify streaming response headers present |
+| New routes breaking existing filter state | Granular time filter phase (first) | Run existing timeline filter tests after adding new presets; verify 7d/30d/90d/1y still work |
+| Area rankings geographic inaccuracy | Area rankings phase | UI disclaimer present; no neighbourhood names in output |
 
 ---
 
 ## Sources
 
-- [fgregg/kubra — Python Kubra scraper](https://github.com/fgregg/kubra)
-- [openkentuckiana/kubra-scraper — Original scraper with quadkey logic](https://github.com/openkentuckiana/kubra-scraper)
-- [open-austin/energy-outage — Kubra adaptation notes (MIN_ZOOM, quadkey pitfalls)](https://github.com/open-austin/energy-outage)
-- [codeforkyana/power-outage-data — kubra_scraper.py source](https://github.com/codeforkyana/power-outage-data/blob/master/kubra_scraper.py)
-- [Simon Willison — Tracking PG&E outages, schema: outages/snapshots/outage_snapshots](https://simonwillison.net/2019/Oct/10/pge-outages/)
-- [SQLite concurrency / SQLITE_BUSY in metrics-scraper](https://github.com/kubernetes/dashboard/issues/9452)
-- [eRT API docs — timezone-naive pitfall in outage APIs](https://reliability.api.publicpower.org/docs/api/outages/index.html)
-- [Web scraping mistakes 2025 — Firecrawl](https://www.firecrawl.dev/blog/web-scraping-mistakes-and-fixes)
-- [Web scraping disasters — ScrapeGraphAI](https://medium.com/@scrapegraphai/my-most-embarrassing-web-scraping-disasters-and-how-you-can-avoid-them-023c66d84b9d)
-- [KUBRA Today release notes](https://today.kubra.com/news/index.html)
+- [Chart.js Performance Docs](https://www.chartjs.org/docs/latest/general/performance.html) — `parsing: false`, `animation: false`, decimation plugin (HIGH confidence)
+- [Chart.js GitHub Issue #3410 — Large dataset performance](https://github.com/chartjs/Chart.js/issues/3410) — confirmed slowness at large point counts (HIGH confidence)
+- [Flask Streaming Patterns Docs](https://flask.palletsprojects.com/en/stable/patterns/streaming/) — `stream_with_context`, generator response pattern (HIGH confidence)
+- [Streaming CSV Downloads over HTTP — Medium, Nov 2025](https://medium.com/@maidachikan/streaming-csv-downloads-over-http-buffering-the-smart-way-76c945c9f4d2) — `io.StringIO` buffer + yield pattern (MEDIUM confidence)
+- [SQLite Common Indexing Mistakes — Sling Academy](https://www.slingacademy.com/article/common-mistakes-in-indexing-and-how-to-avoid-them-in-sqlite/) — composite index gaps, low-cardinality pitfalls (HIGH confidence)
+- [SQLite Group By index not used — SQLite Forum](https://sqlite.org/forum/info/0f41f6119002e0e9a5c3a679e952d8a8e91cb375b9d984660331487de92f20a9) — GROUP BY may not use expected index without ANALYZE (HIGH confidence)
+- [High Performance SQLite — Aggregates](https://highperformancesqlite.com/watch/aggregates) — SUM vs TOTAL, NULL handling in aggregates (MEDIUM confidence)
+- [Customers Expect ETR Accuracy — Chartwellinc](https://www.chartwellinc.com/customers-expect-etr-accuracy-and-timeliness/) — ETR accuracy as key utility metric; importance of showing revision count (MEDIUM confidence)
+- Schema analysis of `db/schema.sql` and `dashboard/queries.py` — direct codebase verification (HIGH confidence)
 
 ---
-*Pitfalls research for: Kubra Storm Center scraper + SQLite historical outage tracker*
+*Pitfalls research for: v1.1 Analytics additions to Flask/SQLite outage dashboard*
 *Researched: 2026-03-11*

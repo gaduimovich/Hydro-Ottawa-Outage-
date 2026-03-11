@@ -1,177 +1,156 @@
 # Project Research Summary
 
-**Project:** Hydro Ottawa Outage Tracker
-**Domain:** Polling web scraper + SQLite historical store + web analytics dashboard
+**Project:** Hydro Ottawa Outage Tracker — v1.1 Analytics Milestone
+**Domain:** Flask/SQLite analytics dashboard extension (historical outage data visualization)
 **Researched:** 2026-03-11
-**Confidence:** HIGH (stack, architecture) / MEDIUM (features, pitfalls)
+**Confidence:** HIGH
 
 ## Executive Summary
 
-This project is a local-first utility outage analytics tool that scrapes Hydro Ottawa's Kubra Storm Center every 15 minutes, persists outage snapshots to SQLite, and serves a historical dashboard via a lightweight Python web server. The core architecture pattern is well-established — Simon Willison's 2019 PG&E Kubra tracker validates the snapshot + junction table schema and the two-process scraper/API separation. The stack is lightweight by design: httpx for HTTP, APScheduler for polling, Flask + Chart.js for the dashboard, and stdlib sqlite3 — no message brokers, no ORMs, no async complexity.
+The v1.1 milestone extends an already-shipped Flask/SQLite dashboard with analytics charts, deeper filtering, and data export. The project is not greenfield — v1.0 is in production with a working scraper, timeline view, Leaflet map, and URL-param-driven filter state. The research-confirmed approach is to extend the existing codebase minimally: one new Python file (`analytics_queries.py`) for aggregation SQL, 7 new routes added to the existing blueprint, and Chart.js (already loaded via CDN) plus one new library (Cal-Heatmap) for the frontend. No new services, no new databases, no new frameworks.
 
-The key differentiator of this product is what no public tool currently provides: a browsable historical record of Ottawa outages with area rankings, cause classification (planned vs unplanned), and ETR accuracy tracking. The technical value accumulates over time, which means getting the data model right in Phase 1 is more important than shipping any dashboard feature early. A wrong identity strategy for outage records (no stable composite key) will corrupt months of history and cannot be cleanly repaired.
+The recommended feature set breaks cleanly into two phases: a first phase delivering the high-value/low-cost charts (frequency, cause breakdown, area rankings, filters, export) using only Chart.js; a second phase delivering the visually distinctive and data-quality-sensitive charts (duration histogram, calendar heatmap, ETR accuracy). The ETR accuracy chart carries the most implementation risk because ETR data quality is uncertain — the chart must show coverage rate alongside the metric, or it produces silently incorrect averages via SQL `AVG()` ignoring NULLs.
 
-The primary risks are all in the scraper foundation: outage identity fragmentation without a composite fingerprint, stale generation-path cache causing duplicates after restart, ETR field edge-case corruption, and scraper downtime during the major weather events the product is designed to document. All of these are known, well-understood pitfalls with clear mitigations — none are architectural surprises. Address them in Phase 1 or carry permanent technical debt that devalues the historical record.
+The top architectural risk is missing indexes: analytics aggregation queries access columns (`cause`, `resolved_at`, `is_planned`) not covered by v1.0 indexes, which were designed for timeline pagination. Every analytics query must be verified with `EXPLAIN QUERY PLAN` before shipping. The second risk is Chart.js performance — animations must be disabled from the start and API responses must cap at 500 data points with server-side bucket-size selection based on date range. Both risks are easy to prevent upfront and expensive to retrofit.
 
 ## Key Findings
 
 ### Recommended Stack
 
-The stack is intentionally minimal. Flask is preferred over FastAPI because the dashboard is a read-only historical query interface — FastAPI's async machinery adds nothing. APScheduler's `BackgroundScheduler` replaces a bare `while` loop without requiring Redis or Celery. Chart.js from CDN (~200KB) handles line/bar charts without a Python chart library or a frontend build pipeline. The stdlib `sqlite3` module is sufficient — SQLAlchemy ORM is explicitly not recommended for a fixed 2-table schema.
+The v1.0 stack (Python 3.12, Flask 3.1, httpx, APScheduler, SQLite stdlib, Chart.js 4.5.1 via CDN) requires no changes for v1.1. Two additions are needed: `cal-heatmap@4.2.4` (CDN, ~50KB, MIT) for the calendar heatmap — Chart.js has no native calendar support and the Chart.HeatMap plugin is discontinued — and no new Python packages. CSV export uses stdlib `csv` + `io.StringIO`. All analytics aggregation runs server-side in SQLite using `GROUP BY` with `strftime()` and `CASE WHEN` for duration bins.
 
 **Core technologies:**
-- Python 3.12+: runtime — full type safety, performance improvements
-- httpx 0.28.x: HTTP client — sync+async API, `verify=False` for SSL bypass scoped to hydroottawa.com
-- APScheduler 3.x: polling scheduler — `BackgroundScheduler` with interval trigger, no Redis needed
-- Flask 3.1.x: web dashboard — synchronous, minimal, right-sized for read-only historical queries
-- SQLite (stdlib): storage — zero-server, single-file, WAL mode for concurrent scraper/API access
-- Chart.js 4.x (CDN): frontend charts — 200KB, covers line/bar/scatter, no build pipeline
-- uv: dependency management — fast resolver, replaces pip+venv, use `pyproject.toml`
-
-**What to explicitly avoid:** BeautifulSoup4 (Kubra serves JSON, not HTML), Scrapy (overkill for single-API polling), Celery (broker dependency for one scheduled task), Dash/Streamlit (heavy bundles for simple charts), SQLAlchemy ORM (abstraction overhead for 2 tables).
+- Python 3.12 + Flask 3.1: web server and API layer — minimal, synchronous, right-sized for read-only historical queries
+- SQLite (stdlib sqlite3): persistent storage — WAL mode allows concurrent scraper writes and Flask reads; v1.0 indexes do not cover analytics access patterns and must be extended
+- Chart.js 4.5.1 (CDN): all chart rendering — bar, horizontal bar, scatter, histogram variants covered; no server-side image generation needed
+- Cal-Heatmap 4.2.4 (CDN): calendar heatmap only — D3 bundled internally, no separate D3 script tag required
+- APScheduler + httpx: scraper layer — unchanged from v1.0
 
 ### Expected Features
 
-The dashboard's primary value is browsable history — not real-time. Features are organized around what a Ottawa resident would ask after a storm: how often does my area lose power, how long do outages last, and does Hydro Ottawa's ETR estimates reflect reality?
-
 **Must have (table stakes):**
-- Outage timeline list with date range filtering — primary interface, proves data capture is working
-- Planned vs unplanned distinction (SO_ cause code detection) — immediately meaningful to residents
-- Outage detail view — without it the timeline is a dead-end list
-- Outage frequency chart (over time) — visual confirmation historical accumulation is working
-- Area/neighbourhood ranking — the "killer feature" justifying the project's existence
-- Data freshness indicator — builds trust that the scraper is running
+- Outage frequency chart (daily/weekly bar) — first thing users look for in any time-series analytics tool
+- Cause breakdown (sorted horizontal bar) — "why do outages happen?" is the first analytical question
+- Area rankings (top-N horizontal bar) — "which areas are worst?" is universal; location field already in DB
+- Cause category filter (dropdown) — users immediately want to drill into one cause after seeing the breakdown
+- Granular time presets (1hr, 6hr, 12hr, 1d, 3d) — existing 7d minimum is too coarse for storm-day review
+- CSV export — power users and journalists expect raw data access; absence signals vendor lock-in
+- JSON export — developers expect machine-readable output; parallel to CSV, negligible extra effort
 
-**Should have (competitive):**
-- ETR accuracy analytics — genuinely novel; no public tool tracks how often Hydro Ottawa's estimates are wrong
-- Cause category filter — useful once the timeline has enough volume
-- Customers affected over time — complement to outage frequency chart
-- Outage duration distribution — quick win after lifecycle tracking is stable
-- Persistent URL state — enables sharing specific filter views without user accounts
+**Should have (differentiators):**
+- ETR accuracy chart (scatter/bar of error buckets) — novel; no public tool shows how accurate Hydro Ottawa's ETR estimates are; requires data quality validation before building
+- Duration histogram (bucketed bar) — sets realistic expectations about outage length; not available anywhere else
+- Calendar heatmap (GitHub-style day grid) — surfaces seasonal patterns; visually striking; familiar to technical users
 
-**Defer (v2+):**
-- Outage lifecycle replay — high complexity, niche; needs months of data first
-- Worst-period calendar heatmap — requires 6+ months of history to be meaningful
-- Cause breakdown by area (cross-tab) — valid analytical feature, not v1 priority
-- Push notifications / user accounts — enormous scope expansion; URL state handles shareability without auth
-- Live outage map — Hydro Ottawa already has one; out of scope per PROJECT.md
+**Defer (v1.2+):**
+- Cause breakdown by area (cross-filter stacked bar) — requires sufficient data volume and sparse-data guards; builds on area rankings
+- Real-time ETR alerts, predictive forecasting, animated replay timeline — explicitly out of scope per PROJECT.md
 
 ### Architecture Approach
 
-The recommended architecture is two separate processes sharing a single SQLite file via WAL mode: a `run_scraper.py` process that runs APScheduler and writes outage snapshots, and a `run_api.py` process that serves Flask read-only API endpoints. Running the scheduler inside the API process is an anti-pattern — multiple Uvicorn workers each spawn their own APScheduler instance, causing duplicate snapshot writes. The three-table schema (outages / snapshots / outage_snapshots) uses append-only inserts per poll cycle; outage resolution is implicit (an outage is resolved when it stops appearing in the latest snapshot, no explicit close event needed).
+The architecture is a thin extension of the existing Flask blueprint pattern: all new routes join the existing `dashboard_bp` in `routes.py`, all aggregation SQL lives in a new `analytics_queries.py` file (keeps `queries.py` regression-free), and the frontend adds chart `<canvas>` elements and fetch calls to the existing single-page `index.html`. Each analytics chart has its own `/api/analytics/<feature>` endpoint returning JSON; the browser fetches these in parallel after page load. Filter state continues to live in URL params, consistent with v1.0. Exports stream via Flask `stream_with_context` generators to avoid OOM on large date ranges.
 
 **Major components:**
-1. Kubra Client (`scraper/kubra_client.py`) — executes the Kubra discovery chain, fetches cluster tiles, handles SSL and 404s
-2. State Tracker (`scraper/state_tracker.py`) — diffs incoming markers against open outages by fingerprint, writes to DB
-3. Scheduler (`scraper/scheduler.py`) — APScheduler BackgroundScheduler, 15-min interval trigger, persists last-seen generation path to SQLite
-4. Database layer (`db/`) — shared schema between scraper and API; WAL mode enabled at connection time
-5. API routes (`api/routes/`) — Flask read-only endpoints: /api/outages, /api/stats, /api/areas
-6. Web dashboard (`web/`) — static HTML + Chart.js, no build pipeline, served by Flask's static file handler
-
-**Build order is strict:** db schema → kubra_client → state_tracker + scheduler → api routes → web dashboard. Each layer depends on the previous; attempting to build the UI before the scraper has real data produces charts with nothing to render.
+1. `dashboard/analytics_queries.py` (NEW) — all aggregation SQL: frequency series, area rankings, ETR accuracy, duration histogram, calendar heatmap, export row streaming
+2. `dashboard/routes.py` (EXTEND) — 7 new routes: `/api/analytics/frequency`, `/api/analytics/area-rankings`, `/api/analytics/etr-accuracy`, `/api/analytics/duration-histogram`, `/api/analytics/calendar-heatmap`, `/api/export/outages.csv`, `/api/export/outages.json`
+3. `dashboard/queries.py` (EXTEND) — convert `_PRESET_DAYS` to `_PRESET_SECONDS` with sub-day values; add optional `cause` param to timeline query
+4. `dashboard/templates/dashboard/index.html` (EXTEND) — analytics section with chart canvases, cause `<select>`, granular preset buttons, Chart.js and Cal-Heatmap CDN tags
 
 ### Critical Pitfalls
 
-1. **Outage identity fragmentation (no stable composite key)** — Design a fingerprint hash from `(start_time, cause, lat_rounded, lng_rounded)` before writing row 1. Match incoming markers against open outages by fingerprint; insert only on no-match. Corrupted history cannot be repaired retroactively.
-
-2. **Stale generation-path cache after restart** — Persist `interval_generation_data` path to a `scraper_state` SQLite table, never in memory. Compare the full path string, not just `updatedAt`. Test: restart scraper mid-session and verify zero duplicate records.
-
-3. **ETR field edge-case corruption** — Build a defensive parser from day one with explicit branches for ISO timestamp, `"ETR-EXP"`, `null`, and unknown fallback (store raw string in `etr_raw` column). Silent nulling destroys ETR accuracy analysis permanently.
-
-4. **Scheduler running inside API process** — Keep `run_scraper.py` as a completely separate process. Never start APScheduler inside the Flask/Uvicorn process when multi-worker deployment is possible.
-
-5. **Quadkey 404s treated as errors** — A 404 from a tile URL means "no outages in this tile," not a failure. Return empty list; never raise an exception or log as error.
+1. **Aggregation queries without analytics indexes** — add `idx_outages_cause`, `idx_outages_resolved_at`, `idx_outage_snapshots_fp_etr` before shipping any analytics endpoint; run `EXPLAIN QUERY PLAN` on every new query; run `ANALYZE` after adding indexes
+2. **ETR accuracy silently wrong when ETR is NULL or ETR-EXP** — `AVG()` ignores NULLs silently; always compute and display coverage rate ("N of M outages had usable ETR"); omit chart or show disclaimer if coverage is below 30%
+3. **Chart.js browser lock with large datasets** — disable `animation: false` on all charts from day one; cap API responses at 500 points; choose bucket size server-side based on range (under 7d: hourly, 7–90d: daily, over 90d: weekly)
+4. **CSV export OOM** — never call `fetchall()` in export endpoints; use `cursor.fetchmany(500)` inside a `stream_with_context` generator from the start
+5. **Calendar heatmap: scraper downtime shown as zero-outage** — join calendar data against `snapshots` to distinguish "no outages" from "no scraper data"; use log/sqrt color scale to prevent a single storm day from washing out all others
 
 ## Implications for Roadmap
 
 Based on research, suggested phase structure:
 
-### Phase 1: Data Foundation
-**Rationale:** Every dashboard feature is downstream of correct data capture. The scraper schema and outage identity strategy must be right before any UI work has value. The architecture's build order (db → scraper → api → web) is non-negotiable — attempting phases out of order produces untestable code or charts with no data.
-**Delivers:** SQLite schema with WAL mode, Kubra HTTP client with SSL handling and 404 semantics, state tracker with fingerprint-based outage identity, APScheduler polling loop with persisted generation-path state, defensive ETR parser with unit tests.
-**Addresses features:** None visible yet — this is infrastructure.
-**Avoids pitfalls:** Identity fragmentation, stale cache duplicates, ETR corruption, scheduler-in-API-process, 404 mishandling, global verify=False.
+### Phase 1: Analytics Foundation and Filter Infrastructure
+**Rationale:** The cause filter and granular presets are prerequisites for all charts to be filterable. The epoch preset extension (`_PRESET_SECONDS`) must be backward-compatible and tested before any new routes use it. Analytics indexes must exist before any aggregation query ships — adding them after is possible but risks silent performance degradation in production.
+**Delivers:** Working cause filter, granular time presets (1hr–3d), analytics DB indexes, `analytics_queries.py` skeleton with unit tests
+**Addresses:** Cause category filter, granular time presets (both P1 table stakes)
+**Avoids:** Pitfall 6 (new routes breaking existing filter state), Pitfall 1 (missing indexes)
 
-### Phase 2: Scraper Validation and Data Accumulation
-**Rationale:** The scraper needs to run for days/weeks before the dashboard has enough data to be useful or testable. This phase validates the data pipeline is healthy before building anything on top of it. Issues found here (duplicate records, missed outages, ETR nulls) are cheap to fix before the API layer is built.
-**Delivers:** Scraper running against live Hydro Ottawa data, verified outage lifecycle tracking (new / updated / resolved), outage count and duration sanity checks, data freshness logging, cloud-readiness packaging (pyproject.toml, environment variables, documented deploy path).
-**Addresses features:** Data freshness indicator, planned vs unplanned flag (SO_ detection).
-**Avoids pitfalls:** Scraper downtime during events (design constraint: cloud-ready from start).
+### Phase 2: Core Charts (Frequency, Cause Breakdown, Area Rankings)
+**Rationale:** These three charts use Chart.js (already in stack), have low implementation complexity, answer the most common user questions, and have no data quality uncertainty. They should ship together as a coherent analytics section — a single deployment that transforms the dashboard from a timeline into an analytical tool.
+**Delivers:** Frequency chart, cause breakdown chart, area rankings chart, analytics section in UI
+**Addresses:** Frequency chart, cause breakdown, area rankings (all P1 table stakes)
+**Avoids:** Pitfall 4 (Chart.js performance — animations off, 500-point cap), Pitfall 7 (area geographic inaccuracy — documented precision disclaimer required)
 
-### Phase 3: API Layer
-**Rationale:** Build read-only API endpoints after real scraped data exists. Designing API contracts against live data avoids building endpoints that return the wrong shape. Flask is straightforward — routes for timeline, stats, and area rankings map directly to the three-table schema.
-**Delivers:** `/api/outages` (timeline + detail), `/api/stats/trends` (frequency + customers affected), `/api/areas` (neighbourhood rankings). Parameterized queries throughout — no SQL injection surface.
-**Addresses features:** Outage timeline list, date range filtering, area/neighbourhood ranking.
-**Uses:** Flask 3.1.x, stdlib sqlite3 with parameterized queries.
+### Phase 3: Data Export (CSV and JSON)
+**Rationale:** Export routes share the same filter infrastructure as charts but are architecturally independent (no Chart.js, no new SQL patterns). Shipping them after Phase 2 means the filter params are stable. Export is a P1 feature but sequenced here to avoid blocking chart delivery.
+**Delivers:** `/api/export/outages.csv` and `/api/export/outages.json` with streaming responses, filter-aware
+**Addresses:** CSV export, JSON export (P1 table stakes)
+**Avoids:** Pitfall 5 (CSV export OOM — streaming from day one, not retrofitted)
 
-### Phase 4: Dashboard UI
-**Rationale:** Build the frontend last, against real API responses. Chart.js from CDN eliminates a build pipeline. Start with the timeline list (the primary interface), add charts second, add the area ranking table third. ETR accuracy analytics requires sufficient historical depth — implement the display, but only surface the analysis once weeks of data are available.
-**Delivers:** Outage timeline with filters, outage detail view, frequency chart, area ranking table, data freshness indicator, cause classification labels, responsive layout.
-**Addresses features:** All P1 features; cause category filter and customers affected chart as P2 additions.
-**Implements:** web/ static HTML + Chart.js, no build pipeline.
+### Phase 4: Deeper Analytics (Duration Histogram and Calendar Heatmap)
+**Rationale:** Duration histogram has no new dependencies and delivers medium-value analytical insight. It belongs in the same deployment as the calendar heatmap because both require a stable analytics foundation. Cal-Heatmap is a new JS dependency and must be lazy-loaded (analytics page only). The scraper-downtime gap detection for the heatmap must be built before shipping — it cannot be deferred.
+**Delivers:** Duration histogram, calendar heatmap with scraper-downtime gap detection, log-scale color normalization
+**Addresses:** Duration histogram, calendar heatmap (P2 differentiators)
+**Avoids:** Pitfall 3 (heatmap density extremes — scraper gap detection and log scale mandatory)
 
-### Phase 5: Analytics and Differentiators
-**Rationale:** ETR accuracy analysis requires weeks of data before it is statistically meaningful. Build it after the dashboard is validated with real users. Add persistent URL state when users request shareability. Calendar heatmap only after 6+ months of history exist.
-**Delivers:** ETR accuracy analytics, outage duration distribution, persistent URL state for filter sharing, cause breakdown analysis.
-**Addresses features:** All P2 features; P3 features deferred beyond v1.
+### Phase 5: ETR Accuracy Chart
+**Rationale:** ETR accuracy is the highest-complexity, highest-uniqueness chart. It is sequenced last because it requires a data quality investigation (what fraction of outages have a usable ETR value?) before the chart can be built. If coverage is below 30%, the chart should not ship. This phase includes the business rule decision (which ETR value to use when ETR changed multiple times) and a dedicated test for each `etr_type` value.
+**Delivers:** ETR accuracy scatter/bar chart with coverage rate indicator; data quality validation check; business rule documented
+**Addresses:** ETR accuracy chart (P2 differentiator)
+**Avoids:** Pitfall 2 (ETR NULL/ETR-EXP silent miscounting — coverage rate shown alongside chart)
 
 ### Phase Ordering Rationale
 
-- The three-table append-only schema is the architectural anchor — everything reads from it; building the schema correctly in Phase 1 prevents cascading debt.
-- The scraper accumulates irreplaceable historical data from day one of Phase 2 — every day the scraper is not running is permanent data loss.
-- API before UI ensures chart endpoints are designed against real data shapes, not mocked fixtures.
-- ETR accuracy analytics intentionally deferred to Phase 5 because it requires sufficient data depth to be meaningful (weeks minimum).
-- Cloud-readiness is threaded into Phase 2 rather than deferred to a deployment phase, because scraper downtime during Ottawa ice storms loses the exact data the product is built to capture.
+- Indexes and filter infrastructure come first because every downstream phase depends on them being correct and backward-compatible.
+- Core charts (Phase 2) ship before export (Phase 3) because charts validate the filter architecture; export reuses that infrastructure.
+- Calendar heatmap and duration histogram are grouped (Phase 4) because both are non-critical-path analytics additions that benefit from seeing Phase 2 charts stable in production first.
+- ETR accuracy is last because it is the only feature with genuine data quality uncertainty that could result in a chart that exists but is misleading — that risk is unacceptable without upfront investigation.
 
 ### Research Flags
 
 Phases likely needing deeper research during planning:
-- **Phase 1:** Kubra discovery chain specifics (instanceId/viewId/deploymentId URL construction, quadkey tile URL pattern with reversed-last-3-chars transform) — documented in community scrapers but worth reviewing fgregg/kubra source before implementation.
-- **Phase 1:** SQLite WAL mode + concurrent process setup — straightforward but test WAL pragma timing at connection init.
+- **Phase 5 (ETR Accuracy):** Data quality of `etr_timestamp` column is uncertain from research alone — requires running a coverage query against the production `outages.db` before planning the chart implementation. Business rule (which ETR value when multiple snapshots have different ETR) needs an explicit decision before building.
+- **Phase 4 (Calendar Heatmap):** Cal-Heatmap v4 CDN D3 bundling was inferred from architecture notes, not explicitly confirmed in documentation. Verify the CDN bundle is self-contained before building.
 
 Phases with standard patterns (skip research-phase):
-- **Phase 3:** Flask REST API patterns are well-documented; parameterized sqlite3 queries are standard.
-- **Phase 4:** Chart.js CDN integration is fully documented; no build pipeline needed.
-- **Phase 5:** URL state encoding via query strings is standard web practice.
+- **Phase 1 (Foundation):** Extending a Python dict and adding SQLite indexes are well-documented stdlib patterns.
+- **Phase 2 (Core Charts):** Chart.js bar and horizontal bar charts are canonical, well-documented patterns with many examples.
+- **Phase 3 (Export):** Flask streaming CSV with `stream_with_context` is documented in official Flask patterns docs.
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | All versions verified against PyPI and official docs; alternatives considered and ruled out with rationale |
-| Features | MEDIUM | Based on comparable project analysis (openkentuckiana, PowerOutage.us) and PROJECT.md requirements; no user research yet |
-| Architecture | HIGH | Validated by Simon Willison's PG&E Kubra tracker (same domain, same schema pattern); APScheduler and Flask docs consulted |
-| Pitfalls | MEDIUM | Kubra-specific pitfalls verified from 4+ community scrapers; general SQLite/scraper patterns verified from multiple sources |
+| Stack | HIGH | All technologies verified from official sources; versions confirmed current as of research date; no speculative choices |
+| Features | HIGH for chart type conventions; MEDIUM for ETR accuracy | Chart types are industry-standard; ETR data quality is a real unknown that research cannot resolve without production data |
+| Architecture | HIGH | Based on direct codebase inspection of `dashboard/queries.py`, `routes.py`, `__init__.py`, and `db/schema.sql` — not inferred |
+| Pitfalls | HIGH | SQLite/Flask/Chart.js pitfalls verified from official docs and community sources; ETR pitfalls derived from schema analysis |
 
-**Overall confidence:** HIGH for implementation approach; MEDIUM for feature prioritization until real usage data exists.
+**Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **Kubra tile URL construction details:** The reversed-last-3-chars quadkey subdirectory transform needs verification against live Kubra endpoints before implementation. Review fgregg/kubra source code directly.
-- **ETR format variants in live data:** The three known formats (ISO, ETR-EXP, null) are from community sources; Kubra may emit additional variants. Build the defensive parser with the unknown-fallback branch from day one.
-- **Feature priority validation:** The P1/P2 feature split is based on comparable project analysis, not user research. Re-evaluate after the first real users interact with the timeline list.
-- **Polling interval:** 15 minutes is standard for Kubra scrapers but ~5 minutes may be feasible (Kubra uses public CDN/S3). This decision affects data completeness and should be confirmed against observed Kubra update frequency before the scheduler is deployed.
+- **ETR data coverage:** Research cannot determine what fraction of historical outages have a usable `etr_timestamp`. Run `SELECT COUNT(*) FILTER (WHERE etr_timestamp IS NOT NULL), COUNT(*) FROM outages` before Phase 5 planning to determine if the ETR accuracy chart is viable.
+- **Cause code vocabulary:** Kubra cause codes (e.g., "OH_TREE", "ANIMAL") need a human-readable mapping before the cause filter dropdown is built. Audit distinct `cause` values in the production DB and define label mappings.
+- **Area label approach:** Research confirms coordinate precision is approximately 100m and neighbourhood names cannot be reliably derived. The exact labeling strategy (neutral grid labels vs. approximate district names) needs a UX decision before Phase 2 ships.
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- [Simon Willison — Tracking PG&E outages](https://simonwillison.net/2019/Oct/10/pge-outages/) — schema pattern (outages/snapshots/outage_snapshots), Kubra domain validation
-- [httpx PyPI page](https://pypi.org/project/httpx/) — version 0.28.1 confirmed
-- [Flask release notes](https://flask.palletsprojects.com/en/stable/changes/) — version 3.1.3 confirmed Feb 2026
-- [APScheduler docs](https://apscheduler.readthedocs.io/en/3.x/userguide.html) — BackgroundScheduler + interval trigger pattern
-- [SQLite WAL mode docs](https://sqlite.org/wal.html) — WAL best practices, one-writer/multiple-reader semantics
+- Direct codebase inspection (`dashboard/queries.py`, `routes.py`, `__init__.py`, `db/schema.sql`) — architecture, component boundaries, existing patterns
+- [Chart.js performance docs](https://www.chartjs.org/docs/latest/general/performance.html) — `parsing: false`, `animation: false`, decimation plugin
+- [Flask streaming patterns](https://flask.palletsprojects.com/en/stable/patterns/streaming/) — `stream_with_context`, generator response
+- [SQLite WAL mode](https://sqlite.org/wal.html) — concurrent reads with scraper writes
+- [httpx PyPI](https://pypi.org/project/httpx/) — version 0.28.1 confirmed
+- [Flask releases](https://flask.palletsprojects.com/en/stable/changes/) — version 3.1.3 confirmed
 
 ### Secondary (MEDIUM confidence)
-- [fgregg/kubra](https://github.com/fgregg/kubra) — Kubra discovery chain, tile URL pattern, 404 semantics
-- [openkentuckiana/kubra-scraper](https://github.com/openkentuckiana/kubra-scraper) — quadkey pitfalls, comparable Datasette deployment
-- [open-austin/energy-outage](https://github.com/open-austin/energy-outage) — MIN_ZOOM, tile 404 handling
-- [PowerOutage.us enterprise platform](https://poweroutage.us/use-our-data) — commercial benchmark for outage analytics features
-- WebSearch: Flask vs FastAPI 2025 comparison — async advantage not relevant for read-only historical queries
-- WebSearch: Chart.js vs Plotly bundle size — Chart.js ~200KB vs Plotly ~3MB
+- [cal-heatmap npm](https://www.npmjs.com/package/cal-heatmap) — version 4.2.4, MIT license; D3 bundling inferred from v4 architecture
+- [Chartwellinc — ETR accuracy importance](https://chartwellinc.com/blog/improving-etr-accuracy-leveraging-ai-and-addressing-key-challenges/) — customers expect ETR within 15 minutes
+- [Luzmo — chart type best practices](https://www.luzmo.com/blog/chart-types) — horizontal bar for ranked categories
+- Flask vs FastAPI 2025 comparison — FastAPI async advantage not relevant for read-only historical queries
 
 ### Tertiary (LOW confidence)
-- [DataCapable outage event mapping](https://datacapable.com/solutions/power-outage-event-mapping/) — enterprise OMS feature reference; out of scope for consumer dashboard
-- [ETAP Outage Analytics](https://etap.com/product/outage-analytics-reporting) — SAIDI/CAIFI/SAIFI utility KPIs; confirms these are out of scope
+- Per-street geocoding feasibility — research confirms it is unreliable for this data; exact coarseness threshold for area grid cells needs empirical validation against production coordinates
 
 ---
 *Research completed: 2026-03-11*

@@ -2,177 +2,183 @@
 
 **Domain:** Utility outage historical tracking and analysis dashboard
 **Researched:** 2026-03-11
-**Confidence:** MEDIUM — based on analysis of comparable projects (openkentuckiana Kubra scraper + Datasette, open-austin energy-outage, PowerOutage.us, DataCapable), industry patterns, and first-party PROJECT.md requirements. No user research yet.
+**Confidence:** HIGH for chart type conventions (industry-standard patterns); MEDIUM for ETR accuracy implementation (data quality risk); MEDIUM for Cal-Heatmap integration (library is actively maintained but new to stack)
 
-## Feature Landscape
+---
+
+## v1.0 Features (Already Shipped — Reference Only)
+
+The following are already built and in production. Listed for dependency reference only.
+
+- Chronological outage timeline with date filtering (7d, 30d, 90d, 1y, custom)
+- Outage detail panels (cause, crew status, ETR, duration, location, customers)
+- Leaflet map views, dark mode, data freshness indicator
+- Planned vs unplanned visual distinction
+- URL query params drive filter state (shareable URLs)
+
+---
+
+## v1.1 Analytics — New Feature Landscape
 
 ### Table Stakes (Users Expect These)
 
-Features users assume exist. Missing these = product feels incomplete.
+Features users assume exist in any analytics dashboard. Missing these makes the product feel like a raw data dump rather than an analytical tool.
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| Outage timeline list | Primary reason users visit — "what outages happened near me?" | LOW | Sortable, filterable list of past outages with cause, start time, duration, customers affected |
-| Date range filtering | Can't analyze trends without narrowing time window | LOW | Presets (last 7d, 30d, 90d, 1y) + custom date picker |
-| Cause category filter | Users want to distinguish storm vs equipment failure vs planned | LOW | Map SO_ prefixes to human-readable labels (planned/unplanned) |
-| Outage frequency chart (over time) | Visual trend is more useful than raw numbers | MEDIUM | Line/bar chart, daily or weekly aggregation |
-| Customers affected over time | Scale matters as much as frequency | MEDIUM | Aggregate `cust_a` per period |
-| Area/neighbourhood ranking | "Which ward is worst?" is the most common analytical question | MEDIUM | Ranked table by total outages and/or total customer-hours lost |
-| ETR accuracy display | Shows whether utility estimates are reliable | MEDIUM | Planned ETR vs actual resolution time per outage |
-| Outage detail view | Users need full context on a specific outage event | LOW | Cause, crew status history, ETR timeline, location, duration |
-| Planned vs unplanned distinction | Scheduled maintenance is a completely different signal from faults | LOW | SO_ cause code detection already in PROJECT.md requirements |
-| Empty state handling | Users visiting during quiet periods need to understand data freshness | LOW | Show last scrape time, "no active outages" message |
+| Outage frequency chart (daily/weekly bar) | Any time-series analytics tool shows event counts over time; first thing users look for | LOW | Vertical bar chart; Chart.js already in stack; aggregate by day or week in SQL GROUP BY; filterable by active cause/date filters |
+| Cause breakdown (sorted horizontal bar) | "Why do outages happen?" is the first analytical question; standard in every operational dashboard | LOW | Horizontal sorted bar is best practice for ranked categories with text labels; limit to top 6-8 causes or group remainder as "Other"; Pareto variant (cumulative %) adds insight at low cost |
+| Area/neighbourhood rankings (top-N) | "Which areas are worst?" is universal; users expect to see their neighbourhood in a list | MEDIUM | Sorted horizontal bar of top-10-15 areas by outage count; secondary sort by customer-hours lost; requires grouping by existing location field from Kubra data |
+| Cause category filter (dropdown/button) | Once cause breakdown is visible, users immediately want to drill into one cause across all charts | LOW | Extends existing URL-param filter pattern already in v1.0; no new filter architecture; dropdown or button group UI |
+| Granular time presets (1hr, 6hr, 12hr, 1d, 3d) | Existing 7d minimum is too coarse for reviewing a storm that happened this morning | LOW | Extend existing preset button strip; same URL param, new values; no backend changes needed |
+| CSV export | Power users and journalists expect raw data access; absence of export feels like vendor lock-in | LOW | Flask route returning CSV from same SQL query as timeline; Python `csv` module or pandas; should respect all active filters |
+| JSON export | Developers and analysts expect machine-readable output alongside CSV | LOW | Parallel to CSV route; same query, different content-type and serialization |
 
 ### Differentiators (Competitive Advantage)
 
-Features that set the product apart. Not required, but valuable.
+Features that go beyond what Kubra's live map provides. Kubra shows now; this dashboard shows history and patterns. These are novel because historical snapshots are required — nothing Kubra offers publicly surfaces this.
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| ETR accuracy analytics | No public tool tracks how often Hydro Ottawa's ETR estimates are wrong — this is genuinely novel for Ottawa residents | HIGH | Requires matching first-seen ETR to actual resolution time across polling snapshots |
-| Outage lifecycle replay | Show how a single outage event evolved — crew status changes, ETR updates, customer count changes in 15-min increments | MEDIUM | Query all snapshots for a given outage_id and render as timeline |
-| Worst-period heatmap | Calendar heatmap (GitHub-style) showing which days/months historically have most outages | MEDIUM | High visual impact, immediately communicates seasonal patterns |
-| Cause breakdown by area | Not just "Ward 15 is bad" but "Ward 15 has mostly equipment failures" — actionable for infrastructure advocacy | MEDIUM | Cross-tab of cause category vs geographic area |
-| Outage duration distribution | Histogram showing "most outages resolve in X hours" — sets realistic expectations | LOW | Simple aggregation, high analytical value |
-| Data freshness indicator | Visible "last updated N minutes ago" builds trust that the data is live | LOW | Show last successful scrape timestamp prominently |
-| Persistent URL state | Shareable URLs that encode filter state (date range, area, cause) — enables users to share specific views | MEDIUM | Query string encoding of filter params |
+| ETR accuracy chart (predicted vs actual) | No public tool shows how accurate Hydro Ottawa's ETR estimates are; unique to having timestamped historical snapshots | HIGH | Match ETR-at-first-report against actual resolved timestamp; display as scatter plot (each dot = one outage, x=predicted duration, y=actual duration) or as bar chart of error buckets (resolved early / on-time / late / much-late); requires clear business rule for ETR value to use (see Pitfalls); cause-filterable |
+| Outage duration histogram | Shows whether outages cluster in short bursts or multi-hour events; sets realistic expectations; not available anywhere | MEDIUM | X-axis = duration buckets (0–30min, 30min–1hr, 1–2hr, 2–4hr, 4–8hr, 8hr+); Y-axis = outage count; Chart.js bar type with explicit bucket labels; filterable by cause category |
+| Calendar heatmap (worst outage periods) | Visually surfaces seasonal and storm-driven patterns across months; high-impact at a glance; GitHub-contribution-graph style familiar to technical users | MEDIUM | Cal-Heatmap JS library (Chart.js has no native calendar support; Chart.HeatMap plugin is discontinued); one cell per day; color intensity = outage count or total customers affected; sequential color scale (light → deep red); hover tooltip showing date, count, customers |
+| Cause breakdown by area (cross-filter) | "Which areas suffer most from equipment failures vs storms?" is actionable for infrastructure advocacy; genuinely novel | HIGH | Grouped or stacked horizontal bar; top-5 areas × top-5 causes; requires sufficient data density per area to avoid misleading sparse cells; gate behind minimum-data guard |
 
 ### Anti-Features (Commonly Requested, Often Problematic)
 
-Features that seem good but create problems.
-
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| Live outage map | Hydro Ottawa already has one; seems natural to replicate | Out of scope per PROJECT.md; competes with Kubra's own map rather than complementing it with history; real-time rendering adds significant complexity | Show "current active outages" as a simple list/count pulled from latest scrape snapshot |
-| Push notifications / alerts | "Tell me when my street loses power" | Requires user accounts, address geocoding, notification infrastructure — enormous scope expansion for v1; also legally grey (re-distributing utility data for commercial-adjacent alerting) | Display current outage data clearly so users can self-check; defer notifications to v2+ |
-| Street-level address search | "Is my house affected?" | Kubra data is markers at approximate lat/lng, not address-indexed; geocoding reverse-lookup adds API cost and complexity; results would be imprecise and erode trust | Ward/neighbourhood-level granularity is honest about data precision |
-| Predictive outage forecasting | ML-driven "your area is at risk" | Requires substantially more training data than one city's history; results are speculative; creates liability if users make decisions based on predictions | Surface historical frequency clearly and let users draw their own conclusions |
-| Multi-utility aggregation | "Show Ontario-wide outages" | Out of scope; each Kubra instance has different instance/view IDs and data schemas; maintenance burden multiplies | Keep scope to Hydro Ottawa only; document scraper architecture to enable forks |
-| User accounts / saved preferences | Personalization | Authentication infrastructure, password management, session handling — pure overhead for a read-only analytical tool | Use URL state (persistent filters in query string) for shareability without accounts |
-| Social/crowdsourced reports | "I can report an outage myself" | Creates moderation burden; pollutes data quality; Hydro Ottawa's own data is more authoritative | Trust the utility data source; add data source attribution |
+| Real-time ETR accuracy alerts | "Notify me when ETR slips" seems operationally useful | Requires WebSocket/SSE or push notifications — out of scope per PROJECT.md; adds auth and notification infrastructure | Show ETR accuracy historically on analytics page; users reload to check current state |
+| Predictive outage forecasting | Users see seasonal patterns and want predictions | Insufficient data history for reliable ML; misleading predictions damage trust; explicitly out of scope per PROJECT.md | Show historical frequency patterns clearly; let users draw their own conclusions |
+| Per-street or address-level rankings | Users want their specific street in the rankings | Kubra data is approximate lat/lng; address geocoding is unreliable, costly, and would misrepresent data precision | Neighbourhood/area-level granularity is honest about what the data actually supports |
+| Animated outage replay timeline | Visually impressive; shows storm progression dynamically | High engineering cost for low analytical payoff; explicitly descoped in PROJECT.md v1.1 | Static calendar heatmap conveys temporal density without animation complexity |
+| Automatic anomaly detection / spike alerts | "Flag unusual outage spikes automatically" | Requires baseline modeling, threshold tuning, and notification plumbing; false positives erode trust | Visible frequency chart surfaces spikes naturally; users notice them without algorithmic flagging |
 
 ## Feature Dependencies
 
 ```
-[SQLite historical record]
-    └──requires──> [Outage timeline list]
-    └──requires──> [Outage frequency chart]
-    └──requires──> [Area/neighbourhood ranking]
-    └──requires──> [ETR accuracy analytics]
-    └──requires──> [Outage lifecycle replay]
-    └──requires──> [Cause breakdown by area]
+Cause category filter (new)
+    └──enhances──> Frequency chart
+    └──enhances──> Duration histogram
+    └──enhances──> Area rankings
+    └──enhances──> ETR accuracy chart
+    └──composes with──> Existing date range filter (both apply simultaneously via URL params)
 
-[Outage lifecycle tracking (first_seen / last_seen / resolved)]
-    └──requires──> [ETR accuracy analytics]
-    └──requires──> [Outage lifecycle replay]
-    └──requires──> [Outage duration distribution]
+Granular time presets (new)
+    └──extends──> Existing date range filter (same URL param, new preset values)
+    └──enhances──> Frequency chart (1hr/6hr presets useful during active storm)
 
-[Outage timeline list]
-    └──enhanced by──> [Date range filtering]
-    └──enhanced by──> [Cause category filter]
-    └──enhanced by──> [Planned vs unplanned distinction]
-    └──links to──> [Outage detail view]
+Area rankings (new chart)
+    └──requires──> Location field in SQLite (already stored by scraper v1.0)
+    └──enables──> Cause breakdown by area (area grouping must exist first)
 
-[Area/neighbourhood ranking]
-    └──enhanced by──> [Cause breakdown by area]
+ETR accuracy chart
+    └──requires──> ETR value at first-seen snapshot (data quality dependency — ETR may be null)
+    └──requires──> Resolved timestamp (already tracked in v1.0 outage lifecycle)
+    └──requires──> Business rule: which ETR value to use when ETR changed multiple times?
 
-[Date range filtering] ──shared by──> [Outage frequency chart]
-[Date range filtering] ──shared by──> [Area/neighbourhood ranking]
-[Date range filtering] ──shared by──> [Customers affected over time]
+Duration histogram
+    └──requires──> Duration field (already computed in v1.0 lifecycle tracking)
+    └──independent──> ETR accuracy (no shared computation)
 
-[Persistent URL state] ──enhances──> [Date range filtering]
-[Persistent URL state] ──enhances──> [Cause category filter]
+Calendar heatmap
+    └──requires──> Cal-Heatmap JS library (new dependency — not Chart.js)
+    └──independent──> Other charts (no shared data dependency; standalone aggregation query)
+
+CSV/JSON export
+    └──shares──> Same SQL query logic as timeline endpoint
+    └──must respect──> All active filters (cause, date range) via URL params
 ```
 
 ### Dependency Notes
 
-- **SQLite historical record requires everything:** Every dashboard feature is downstream of the scraper storing outage snapshots. The scraper is not optional infrastructure — it is the product's core value.
-- **Lifecycle tracking requires multi-snapshot correlation:** Features like ETR accuracy and lifecycle replay require matching an outage across multiple polling cycles by a stable identifier. This logic must exist before analytics features can be built.
-- **Filtering is foundational to charts and rankings:** Date range and cause filters should be implemented as shared state (URL query params) before charts are built, so charts consume the same filter context as the timeline list.
-- **Outage detail view links from timeline:** The timeline is the entry point; detail view is the drill-down. Build them together or the timeline feels like a dead end.
+- **ETR accuracy requires upfront data quality validation.** If ETR was never set (null at first snapshot) or changed multiple times before resolution, accuracy calculation is ambiguous. Need a business rule: use ETR at first non-null snapshot? At last update before resolution? Document this decision in PITFALLS. Build a data quality check that counts how many resolved outages have a usable ETR value before shipping this chart — if fewer than 30% of outages have clean ETR data, the chart is misleading.
+- **Cause breakdown by area requires data density guard.** With sparse data, a cross-tab of 10 causes × 20 areas produces many near-zero cells that suggest false precision. Limit to top-5 areas × top-5 causes, and display "insufficient data" state if fewer than N outages per area exist.
+- **Cal-Heatmap is a new JS dependency (not Chart.js).** Adds ~50KB. Acceptable given existing Leaflet + Chart.js payload. Must be loaded separately. Not a plugin — standalone library with its own DOM target and data format.
+- **All chart filters must compose.** Cause filter + date range should both apply simultaneously. This is consistent with the existing URL-param pattern from v1.0 — no architecture change needed, just ensure new filters add params rather than replacing them.
+- **Granular presets (1hr, 6hr, 12hr, 1d, 3d) require no backend changes.** They translate to `start_date = now - N hours` at query time. The existing filter infrastructure handles this without modification.
 
-## MVP Definition
+## v1.1 Build Order
 
-### Launch With (v1)
+This is a subsequent milestone, not a greenfield MVP. Order by: (1) low cost + high value first, (2) dependencies before dependents.
 
-Minimum viable product — validates that captured data is useful and browsable.
+### Phase 1 — Core Charts + Filter Extension (ship together)
 
-- [ ] Outage timeline list with date range filtering — the primary interface; proves data capture is working and useful
-- [ ] Planned vs unplanned distinction — immediately meaningful to Ottawa residents (construction vs fault)
-- [ ] Outage detail view — without it the timeline is a list of numbers with no context
-- [ ] Outage frequency chart (over time) — visual confirmation that historical accumulation is working
-- [ ] Area/neighbourhood ranking — the "killer feature" justifying the project's existence
-- [ ] Data freshness indicator — builds trust; shows the scraper is running
+- [ ] Cause category filter — foundational; all other charts benefit from it; low effort
+- [ ] Granular time presets (1hr, 6hr, 12hr, 1d, 3d) — extends existing filter strip; no backend changes
+- [ ] Outage frequency chart (daily/weekly bar) — highest user value, lowest cost; Chart.js already in stack
+- [ ] Cause breakdown (sorted horizontal bar) — immediate analytical value; lowest complexity chart
+- [ ] Area rankings (top-N horizontal bar) — answers the most common question; medium effort
+- [ ] CSV/JSON export — low complexity; high credibility signal for analytical audience
 
-### Add After Validation (v1.x)
+### Phase 2 — Deeper Analytics (after Phase 1 stable)
 
-Features to add once core browsing is working and real users provide feedback.
+- [ ] Duration histogram — meaningful only once users have explored frequency; no new dependencies
+- [ ] Calendar heatmap — visually striking but requires new library (Cal-Heatmap); ship after simpler charts stable
+- [ ] ETR accuracy chart — highest complexity due to data quality ambiguity; validate data coverage before building
 
-- [ ] ETR accuracy analytics — requires sufficient historical data to be meaningful (weeks of data minimum); add once baseline history exists
-- [ ] Cause category filter — add when the timeline list has enough volume to make filtering useful
-- [ ] Customers affected over time — complement to outage frequency; add as second chart
-- [ ] Outage duration distribution — quick win after lifecycle tracking is stable
-- [ ] Persistent URL state — add when users start wanting to share specific views
+### Future (v1.2+)
 
-### Future Consideration (v2+)
-
-Features to defer until product-market fit is established.
-
-- [ ] Outage lifecycle replay — high complexity, niche use case; defer until core analytics are validated
-- [ ] Worst-period calendar heatmap — requires at least 6 months of data to be meaningful
-- [ ] Cause breakdown by area — cross-tab analysis; useful but not v1 material
-- [ ] Export to CSV/JSON — researcher use case; valid but low urgency
+- [ ] Cause breakdown by area — requires sufficient data volume and careful UX for sparse-data cells
 
 ## Feature Prioritization Matrix
 
 | Feature | User Value | Implementation Cost | Priority |
 |---------|------------|---------------------|----------|
-| Outage timeline list | HIGH | LOW | P1 |
-| Date range filtering | HIGH | LOW | P1 |
-| Planned vs unplanned distinction | HIGH | LOW | P1 |
-| Outage detail view | HIGH | LOW | P1 |
-| Data freshness indicator | HIGH | LOW | P1 |
-| Outage frequency chart | HIGH | MEDIUM | P1 |
-| Area/neighbourhood ranking | HIGH | MEDIUM | P1 |
-| Cause category filter | MEDIUM | LOW | P2 |
-| Customers affected over time | MEDIUM | LOW | P2 |
-| ETR accuracy analytics | HIGH | HIGH | P2 |
-| Outage duration distribution | MEDIUM | LOW | P2 |
-| Persistent URL state | MEDIUM | MEDIUM | P2 |
-| Outage lifecycle replay | MEDIUM | HIGH | P3 |
-| Worst-period calendar heatmap | MEDIUM | MEDIUM | P3 |
-| Cause breakdown by area | MEDIUM | MEDIUM | P3 |
-| Export to CSV/JSON | LOW | LOW | P3 |
+| Cause category filter | HIGH | LOW | P1 |
+| Granular time presets | MEDIUM | LOW | P1 |
+| Frequency chart (daily/weekly) | HIGH | LOW | P1 |
+| Cause breakdown (horizontal bar) | HIGH | LOW | P1 |
+| Area rankings | HIGH | MEDIUM | P1 |
+| CSV export | MEDIUM | LOW | P1 |
+| JSON export | LOW | LOW | P1 (parallel to CSV) |
+| Duration histogram | MEDIUM | LOW | P2 |
+| Calendar heatmap | MEDIUM | MEDIUM | P2 |
+| ETR accuracy chart | HIGH (unique) | HIGH | P2 |
+| Cause breakdown by area | MEDIUM | HIGH | P3 |
 
 **Priority key:**
-- P1: Must have for launch
-- P2: Should have, add when possible
-- P3: Nice to have, future consideration
+- P1: Ships in v1.1 Phase 1
+- P2: Ships in v1.1 Phase 2 (same milestone, sequential)
+- P3: v1.2+ consideration
+
+## Chart Type Reference
+
+| Visualization | Recommended Chart Type | Library | Rationale |
+|---------------|----------------------|---------|-----------|
+| Frequency over time | Vertical bar (per day or per week) | Chart.js | Bars communicate discrete event counts better than lines; easily grouped by cause |
+| Cause breakdown | Horizontal sorted bar (top-N) | Chart.js | Industry standard for ranked categories with text labels; Pareto variant optional |
+| Area rankings | Horizontal sorted bar (top-10-15) | Chart.js | Same rationale as cause breakdown; text labels are long, horizontal suits them |
+| Duration histogram | Vertical bar (explicit duration buckets) | Chart.js | Standard histogram via bar type; bucket labels are more user-friendly than raw minutes |
+| Calendar heatmap | Calendar grid (one cell per day) | Cal-Heatmap | Chart.js has no native support; Chart.HeatMap plugin discontinued; Cal-Heatmap is actively maintained with plugin architecture for sub-day resolution |
+| ETR accuracy | Scatter plot or bar of error buckets | Chart.js | Scatter shows individual variance; bar of error buckets (early/on-time/late) is more scannable for non-technical users |
+| Cause by area | Grouped or stacked horizontal bar (top-5 × top-5) | Chart.js | Stacked shows composition; grouped allows direct comparison; limit scope to avoid clutter |
 
 ## Competitor Feature Analysis
 
-| Feature | PowerOutage.us | openkentuckiana/Datasette | Hydro Ottawa's own map | Our Approach |
-|---------|----------------|--------------------------|------------------------|--------------|
-| Historical timeline | Yes (county-level, paid tiers) | Yes (raw SQL queries only) | No — live only | Human-readable timeline list with filters |
-| Area rankings | Yes (county/state) | No | No | Ward/neighbourhood ranking table |
-| ETR accuracy | No | No | No | Novel differentiator |
-| Cause breakdown | No (US data lacks cause codes) | Partial (raw cause codes) | Live view only | Map SO_ codes to human labels |
-| Lifecycle tracking | No | 15-min snapshots stored | No | Full lifecycle from scraper polling |
-| Planned vs unplanned | No | No | No | First-class filter based on SO_ prefix |
-| Export | Yes (paid) | Yes (Datasette CSV export) | No | v2+ |
-| Real-time map | Yes | No | Yes (Kubra) | Explicitly out of scope |
+| Feature | Kubra Storm Center (live) | PowerOutage.us (commercial) | Our Approach |
+|---------|--------------------------|------------------------------|--------------|
+| Frequency chart | No — live state only | Yes (county-level, paid tiers) | Bar chart per day/week; filterable by cause |
+| Area rankings | Cluster counts (live only) | Yes (county/state) | Sorted horizontal bar of historical outage counts by area |
+| ETR accuracy | Not exposed publicly | No | Scatter/bar of ETR error distribution; novel to our historical snapshot model |
+| Duration histogram | Not available | Not available | Bucketed bar chart; cause-filterable |
+| Calendar heatmap | Not available | Not available | Cal-Heatmap; day-level cells; color = count or customers affected |
+| Cause breakdown | Not available historically | No (US data lacks cause codes) | Horizontal sorted bar; integrates with cause filter |
+| CSV/JSON export | Not available | Yes (paid) | Both formats from same filtered query; free |
 
 ## Sources
 
-- [fgregg/kubra scraper (PyPI + GitHub)](https://github.com/fgregg/kubra) — reference implementation confirming 15-min snapshot pattern and SQLite storage
-- [openkentuckiana/power-outage-data](https://github.com/openkentuckiana/power-outage-data) — comparable Kubra + Datasette deployment, informs what "raw" looks like vs polished dashboard
-- [open-austin/energy-outage](https://github.com/open-austin/energy-outage) — confirms generic Kubra scraper applicability
-- [PowerOutage.us enterprise platform](https://poweroutage.us/use-our-data) — commercial benchmark for what paid outage analytics looks like
-- [DataCapable outage event mapping](https://datacapable.com/solutions/power-outage-event-mapping/) — enterprise OMS feature reference
-- [ETAP Outage Analytics](https://etap.com/product/outage-analytics-reporting) — confirms SAIDI/CAIDI/SAIFI as utility KPIs (out of scope for consumer dashboard)
-- [Illuminating_US_Outage_Landscape (GitHub)](https://github.com/ericsun153/Illuminating_US_Outage_Landscape) — academic outage analysis patterns (choropleth, cause bar charts, customer impact over time)
-- [Google SRE Book — Outalator](https://sre.google/sre-book/tracking-outages/) — outage tracking philosophy (annotate, group, analyze)
+- [HEXstream Utility360 — ETR reporting patterns and importance of ETR accuracy](https://www.hexstream.com/capabilities/outage-management-analytics)
+- [Chartwell — ETR accuracy expectations: customers want accurate ETR within 15 minutes](https://chartwellinc.com/blog/improving-etr-accuracy-leveraging-ai-and-addressing-key-challenges/)
+- [INL Design Concepts for Outage Control Center dashboards — histograms for quantity, heatmaps for spatial concentration](https://inldigitallibrary.inl.gov/sites/sti/sti/6799608.pdf)
+- [Smashing Magazine — UX strategies for real-time dashboards 2025 — color semantics, animation timing](https://www.smashingmagazine.com/2025/09/ux-strategies-real-time-dashboards/)
+- [Cal-Heatmap official documentation](https://cal-heatmap.com/)
+- [Cal-Heatmap GitHub — actively maintained, plugin architecture](https://github.com/wa0x6e/cal-heatmap)
+- [Luzmo — chart type best practices: horizontal bar for ranked categories](https://www.luzmo.com/blog/chart-types)
+- [Medium — ranking chart best practices: sorted horizontal bars for category rankings](https://medium.com/@antonioneto_17307/ranking-charts-425c900436f9)
+- [Grafana heatmap documentation — temporal heatmap patterns](https://grafana.com/docs/grafana/latest/panels-visualizations/visualizations/heatmap/)
 
 ---
-*Feature research for: Hydro Ottawa outage scraper and historical tracker*
+*Feature research for: Hydro Ottawa outage analytics dashboard (v1.1 analytics milestone)*
 *Researched: 2026-03-11*
