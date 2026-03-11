@@ -48,7 +48,7 @@ CONFIG_RESPONSE = {
         "layers": {
             "data": {
                 "interval_generation_data": [
-                    {"id": REPORT_UUID},
+                    {"id": REPORT_UUID, "type": "CLUSTER_LAYER_V2"},
                 ]
             }
         }

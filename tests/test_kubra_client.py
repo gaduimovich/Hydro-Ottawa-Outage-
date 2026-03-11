@@ -51,8 +51,8 @@ MOCK_CONFIGURATION = {
         "layers": {
             "data": {
                 "interval_generation_data": [
-                    {"id": "uuid-report-001", "type": "cluster"},
-                    {"id": "uuid-report-002", "type": "metadata"},
+                    {"id": "uuid-report-001", "type": "CLUSTER_LAYER_V2"},
+                    {"id": "uuid-report-002", "type": "THEMATIC_LAYER_V2"},
                 ]
             }
         }
@@ -200,8 +200,7 @@ def test_config_parse(httpx_mock):
     result = client.fetch_configuration(instance_id, view_id, deployment_id)
 
     assert "report_uuids" in result
-    assert "uuid-report-001" in result["report_uuids"]
-    assert "uuid-report-002" in result["report_uuids"]
+    assert result["report_uuids"] == ["uuid-report-001"]  # only CLUSTER layers
 
     client.close()
 

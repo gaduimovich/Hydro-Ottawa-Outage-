@@ -203,7 +203,8 @@ class KubraClient:
         )
         for layer in interval_data:
             layer_id = layer.get("id")
-            if layer_id:
+            # Only include cluster layers (outage data), skip thematic layers
+            if layer_id and layer.get("type", "").startswith("CLUSTER"):
                 report_uuids.append(layer_id)
 
         return {"report_uuids": report_uuids}
