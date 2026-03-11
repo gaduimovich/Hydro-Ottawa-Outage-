@@ -1,0 +1,73 @@
+# Requirements: Hydro Ottawa Outage Tracker
+
+**Defined:** 2026-03-11
+**Core Value:** Reliable, continuous capture of individual outage events so no outage data is lost
+
+## v1.1 Requirements
+
+### Analytics
+
+- [ ] **ANLY-01**: User can view outage frequency chart over time (daily/weekly aggregation)
+- [ ] **ANLY-02**: User can view area/neighbourhood rankings by outage history
+- [ ] **ANLY-03**: User can view ETR accuracy analytics (predicted vs actual resolution time)
+- [ ] **ANLY-04**: User can view outage duration distribution histogram
+- [ ] **ANLY-05**: User can filter analytics by cause category
+- [ ] **ANLY-06**: User can view cause breakdown by area
+
+### Visualization
+
+- [ ] **VIZN-01**: User can view calendar heatmap of worst outage periods
+
+### Filtering
+
+- [ ] **FILT-01**: User can filter timeline with granular presets (1hr, 6hr, 12hr, 1d, 3d)
+
+### Export
+
+- [ ] **EXPT-01**: User can export filtered outage data to CSV
+- [ ] **EXPT-02**: User can export filtered outage data to JSON
+
+## Future Requirements
+
+### Enhanced Features
+
+- **ENHC-03**: User can replay outage lifecycle (crew status, ETR updates over time)
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Live outage map | Kubra already provides this; focus is historical analysis |
+| Push notifications / alerts | Requires user accounts, notification infrastructure |
+| Street-level address search | Kubra data is approximate lat/lng |
+| Predictive outage forecasting | Insufficient data, speculative |
+| Multi-utility aggregation | Different Kubra instances have different schemas |
+| User accounts | Read-only analytical tool, no personalization needed |
+| Mobile app | Web dashboard is sufficient |
+| Cloud deployment | Local-first for now, cloud-ready architecture |
+| Shareable URLs | Already implemented in v1.0 (URL query params) |
+| Lifecycle replay | Deferred — lower priority than analytics |
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| ANLY-01 | — | Pending |
+| ANLY-02 | — | Pending |
+| ANLY-03 | — | Pending |
+| ANLY-04 | — | Pending |
+| ANLY-05 | — | Pending |
+| ANLY-06 | — | Pending |
+| VIZN-01 | — | Pending |
+| FILT-01 | — | Pending |
+| EXPT-01 | — | Pending |
+| EXPT-02 | — | Pending |
+
+**Coverage:**
+- v1.1 requirements: 10 total
+- Mapped to phases: 0
+- Unmapped: 10 ⚠️
+
+---
+*Requirements defined: 2026-03-11*
+*Last updated: 2026-03-11 after v1.1 scoping*
