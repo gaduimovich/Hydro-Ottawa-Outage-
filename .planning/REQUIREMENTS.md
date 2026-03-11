@@ -23,7 +23,7 @@
 
 - [x] **DASH-01**: User can view a chronological timeline of past outages
 - [x] **DASH-02**: User can filter outages by date range (presets: 7d, 30d, 90d, 1y, custom)
-- [ ] **DASH-03**: User can view outage detail: cause, crew status, ETR, duration, location, customers affected
+- [x] **DASH-03**: User can view outage detail: cause, crew status, ETR, duration, location, customers affected
 - [x] **DASH-04**: User can see data freshness indicator (last successful scrape timestamp)
 - [x] **DASH-05**: User can distinguish planned vs unplanned outages in the timeline
 
@@ -75,7 +75,7 @@
 | SCRP-11 | Phase 1 | Complete |
 | DASH-01 | Phase 3 | Complete |
 | DASH-02 | Phase 3 | Complete |
-| DASH-03 | Phase 3 | Pending |
+| DASH-03 | Phase 3 | Complete |
 | DASH-04 | Phase 3 | Complete |
 | DASH-05 | Phase 3 | Complete |
 
