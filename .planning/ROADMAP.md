@@ -43,7 +43,11 @@ Plans:
   2. An outage that appears, updates, and disappears across multiple polls has a single database record with correct first_seen, last_seen, and resolved timestamps
   3. ETR values are stored and readable for all three Kubra formats: ISO timestamp, "ETR-EXP", and null
   4. Outages with SO_ cause codes are flagged as planned; all others are flagged as unplanned
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Schema migration, ETR parser, lifecycle tracking, skip-fetch optimization
+- [ ] 02-02-PLAN.md — APScheduler-based continuous polling entrypoint
 
 ### Phase 3: Dashboard
 **Goal**: Users can browse the historical outage record through a web interface
@@ -65,5 +69,5 @@ Phases execute in numeric order: 1 → 2 → 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Scraper Foundation | 3/3 | Complete   | 2026-03-11 |
-| 2. Data Lifecycle | 0/TBD | Not started | - |
+| 2. Data Lifecycle | 0/2 | Not started | - |
 | 3. Dashboard | 0/TBD | Not started | - |
