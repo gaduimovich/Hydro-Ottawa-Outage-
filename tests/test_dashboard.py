@@ -331,3 +331,53 @@ def test_dashboard_page_returns_html(client):
     rv = client.get("/dashboard")
     assert rv.status_code == 200
     assert "text/html" in rv.content_type
+
+
+# ---------------------------------------------------------------------------
+# Tests: /api/analytics/* routes
+# ---------------------------------------------------------------------------
+
+def test_analytics_frequency_200(seeded_client):
+    rv = seeded_client.get("/api/analytics/frequency?range=7d")
+    assert rv.status_code == 200
+    data = rv.get_json()
+    assert "buckets" in data
+    assert isinstance(data["buckets"], list)
+
+
+def test_analytics_cause_breakdown_200(seeded_client):
+    rv = seeded_client.get("/api/analytics/cause-breakdown?range=7d")
+    assert rv.status_code == 200
+    data = rv.get_json()
+    assert "breakdown" in data
+    assert isinstance(data["breakdown"], list)
+
+
+def test_analytics_area_rankings_200(seeded_client):
+    rv = seeded_client.get("/api/analytics/area-rankings?range=7d")
+    assert rv.status_code == 200
+    data = rv.get_json()
+    assert "rankings" in data
+    assert isinstance(data["rankings"], list)
+
+
+def test_analytics_cause_options_200(seeded_client):
+    rv = seeded_client.get("/api/analytics/cause-options")
+    assert rv.status_code == 200
+    data = rv.get_json()
+    assert "causes" in data
+    assert isinstance(data["causes"], list)
+
+
+def test_analytics_frequency_with_cause_param(seeded_client):
+    rv = seeded_client.get("/api/analytics/frequency?range=7d&cause=OH_TREE")
+    assert rv.status_code == 200
+    data = rv.get_json()
+    assert "buckets" in data
+
+
+def test_analytics_frequency_bad_range(client):
+    rv = client.get("/api/analytics/frequency?range=invalid")
+    assert rv.status_code == 400
+    data = rv.get_json()
+    assert "error" in data
