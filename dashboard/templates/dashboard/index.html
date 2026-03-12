@@ -14,6 +14,9 @@
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 
+  <!-- Cal-Heatmap CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/cal-heatmap/dist/cal-heatmap.css" />
+
   <style>
     /* Timeline vertical line */
     .timeline-line {
@@ -215,6 +218,19 @@
         <div class="relative h-64"><canvas id="chart-area"></canvas></div>
       </div>
     </div>
+
+    <!-- Duration histogram: full width -->
+    <div class="bg-white dark:bg-slate-800 rounded-lg shadow p-4 mt-6">
+      <h3 class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Duration Distribution</h3>
+      <div class="relative h-64"><canvas id="duration-histogram-chart"></canvas></div>
+    </div>
+
+    <!-- Calendar heatmap: full width -->
+    <div class="bg-white dark:bg-slate-800 rounded-lg shadow p-4 mt-6">
+      <h3 class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Outage Calendar</h3>
+      <div id="cal-heatmap" class="overflow-x-auto"></div>
+      <p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Blank cells = no scraper data</p>
+    </div>
   </section>
 
   <!-- ===== LEAFLET JS ===== -->
@@ -222,6 +238,12 @@
 
   <!-- ===== CHART.JS ===== -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+
+  <!-- ===== D3 (required by Cal-Heatmap) ===== -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+
+  <!-- ===== CAL-HEATMAP ===== -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cal-heatmap/4.2.4/cal-heatmap.min.js"></script>
 
   <!-- ===== APPLICATION SCRIPT ===== -->
   <script>
@@ -632,9 +654,10 @@
   <!-- ===== ANALYTICS SCRIPT ===== -->
   <script>
     // -----------------------------------------------------------------------
-    // Analytics — Chart instances
+    // Analytics — Chart instances and heatmap instance
     // -----------------------------------------------------------------------
     let charts = {};
+    let calHeatmap = null;
 
     // -----------------------------------------------------------------------
     // loadCauseOptions()
@@ -751,6 +774,123 @@
     }
 
     // -----------------------------------------------------------------------
+    // loadHistogram()
+    // -----------------------------------------------------------------------
+    async function loadHistogram() {
+      const params = getUrlParams();
+      const causeVal = document.getElementById('cause-select').value;
+
+      const fetchParams = new URLSearchParams();
+      if (params.has('range')) fetchParams.set('range', params.get('range'));
+      if (params.has('from'))  fetchParams.set('from', params.get('from'));
+      if (params.has('to'))    fetchParams.set('to', params.get('to'));
+      if (causeVal) fetchParams.set('cause', encodeURIComponent(causeVal));
+
+      const qs = fetchParams.toString() ? '?' + fetchParams.toString() : '';
+
+      let histData;
+      try {
+        const resp = await fetch('/api/analytics/duration-histogram' + qs);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        histData = await resp.json();
+      } catch {
+        return; // silently skip on error
+      }
+
+      charts.histogram?.destroy();
+      charts.histogram = new Chart(document.getElementById('duration-histogram-chart'), {
+        type: 'bar',
+        data: {
+          labels: (histData.buckets || []).map(b => b.label),
+          datasets: [{
+            label: 'Outages',
+            data: (histData.buckets || []).map(b => b.count),
+            backgroundColor: 'rgba(139, 92, 246, 0.7)',
+          }]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // loadHeatmap()
+    // -----------------------------------------------------------------------
+    async function loadHeatmap() {
+      const params = getUrlParams();
+      const causeVal = document.getElementById('cause-select').value;
+
+      const fetchParams = new URLSearchParams();
+      if (params.has('range')) fetchParams.set('range', params.get('range'));
+      if (params.has('from'))  fetchParams.set('from', params.get('from'));
+      if (params.has('to'))    fetchParams.set('to', params.get('to'));
+      if (causeVal) fetchParams.set('cause', encodeURIComponent(causeVal));
+
+      const qs = fetchParams.toString() ? '?' + fetchParams.toString() : '';
+
+      let heatData;
+      try {
+        const resp = await fetch('/api/analytics/daily-counts' + qs);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        heatData = await resp.json();
+      } catch {
+        return; // silently skip on error
+      }
+
+      // Destroy previous instance if exists
+      if (calHeatmap) {
+        calHeatmap.destroy();
+        calHeatmap = null;
+      }
+
+      // Derive start date from from_epoch or earliest day data, fallback to 1 year ago
+      let startDate;
+      if (params.has('from')) {
+        startDate = new Date(params.get('from'));
+      } else if (params.has('range')) {
+        const range = params.get('range');
+        const now = new Date();
+        const rangeMap = { '1h': 1/24, '6h': 6/24, '12h': 12/24, '1d': 1, '7d': 7, '30d': 30, '90d': 90, '1y': 365 };
+        const days = rangeMap[range] || 365;
+        startDate = new Date(now.getTime() - days * 86400 * 1000);
+      } else {
+        startDate = new Date(Date.now() - 365 * 86400 * 1000);
+      }
+      // Clamp to first of that month
+      startDate = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+
+      calHeatmap = new CalHeatmap();
+      calHeatmap.paint(
+        document.getElementById('cal-heatmap'),
+        {
+          domain: { type: 'month' },
+          subDomain: { type: 'day', width: 14, height: 14 },
+          date: { start: startDate },
+          range: 12,
+          data: {
+            source: heatData.days || [],
+            type: 'json',
+            x: 'date',
+            y: 'count',
+            defaultValue: null,
+          },
+          scale: {
+            color: {
+              scheme: 'Blues',
+              type: 'sqrt',
+              domain: [0, 50],
+            },
+          },
+        }
+      );
+    }
+
+    // -----------------------------------------------------------------------
     // exportData(format)
     // -----------------------------------------------------------------------
     function exportData(format) {
@@ -770,16 +910,25 @@
     }
 
     // -----------------------------------------------------------------------
+    // refreshAnalytics() — reload all analytics charts together
+    // -----------------------------------------------------------------------
+    function refreshAnalytics() {
+      loadAnalytics();
+      loadHistogram();
+      loadHeatmap();
+    }
+
+    // -----------------------------------------------------------------------
     // Analytics initialisation
     // -----------------------------------------------------------------------
-    document.getElementById('cause-select').addEventListener('change', loadAnalytics);
+    document.getElementById('cause-select').addEventListener('change', refreshAnalytics);
 
     // Also reload analytics when browser history changes (range preset / custom range)
-    window.addEventListener('popstate', loadAnalytics);
+    window.addEventListener('popstate', refreshAnalytics);
 
     (async function initAnalytics() {
       await loadCauseOptions();
-      loadAnalytics();
+      refreshAnalytics();
     })();
   </script>
 
