@@ -21,7 +21,7 @@
 **Milestone Goal:** Add analytics visualizations, granular filtering, and data export to the existing dashboard — turning the timeline into a historical analysis tool.
 
 - [x] **Phase 4: Analytics Foundation** - Add analytics DB indexes, extend filter presets to sub-day granularity, scaffold analytics query module (completed 2026-03-12)
-- [ ] **Phase 5: Core Charts** - Deliver frequency, cause breakdown, and area rankings charts with cause category filter
+- [x] **Phase 5: Core Charts** - Deliver frequency, cause breakdown, and area rankings charts with cause category filter (completed 2026-03-12)
 - [ ] **Phase 6: Data Export** - Streaming CSV and JSON export endpoints, filter-aware
 - [ ] **Phase 7: Deeper Analytics** - Duration histogram and calendar heatmap (new cal-heatmap library)
 - [ ] **Phase 8: ETR Accuracy** - ETR accuracy chart with data quality validation and coverage rate indicator
@@ -52,7 +52,7 @@ Plans:
   3. User sees a horizontal bar chart of area/neighbourhood rankings by outage count
   4. User can select a cause category from a dropdown and all three charts update to show only that cause
   5. All charts have animations disabled and the API caps responses at 500 data points
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 Plans:
 - [ ] 05-01-PLAN.md — Behavioral tests and real SQL aggregation queries
 - [ ] 05-02-PLAN.md — Analytics API routes and integration tests
@@ -101,7 +101,7 @@ Plans:
 | 2. Data Lifecycle | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 3. Dashboard | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 4. Analytics Foundation | 2/2 | Complete   | 2026-03-12 | - |
-| 5. Core Charts | 2/3 | In Progress|  | - |
+| 5. Core Charts | 3/3 | Complete   | 2026-03-12 | - |
 | 6. Data Export | v1.1 | 0/? | Not started | - |
 | 7. Deeper Analytics | v1.1 | 0/? | Not started | - |
 | 8. ETR Accuracy | v1.1 | 0/? | Not started | - |
