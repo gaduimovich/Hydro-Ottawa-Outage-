@@ -17,6 +17,8 @@ replace these stubs with real SQL aggregation queries.
 """
 import sqlite3
 
+from dashboard import neighbourhoods
+
 
 def outage_frequency(
     db: sqlite3.Connection,
@@ -104,18 +106,28 @@ def area_rankings(
     cause_clause = "AND o.cause = ?" if cause_code else ""
     sql = """
         SELECT
-            CAST(ROUND(o.lat_rounded, 2) AS TEXT) || ',' || CAST(ROUND(o.lng_rounded, 2) AS TEXT) AS area,
+            ROUND(o.lat_rounded, 1) AS lat1,
+            ROUND(o.lng_rounded, 1) AS lng1,
             COUNT(*) AS cnt
         FROM outages o
         JOIN snapshots s ON s.id = o.first_seen_snapshot_id
         WHERE s.scraped_at BETWEEN ? AND ?
           AND o.lat_rounded IS NOT NULL
           {cause_clause}
-        GROUP BY o.lat_rounded, o.lng_rounded ORDER BY cnt DESC LIMIT 500
+        GROUP BY ROUND(o.lat_rounded, 1), ROUND(o.lng_rounded, 1)
+        ORDER BY cnt DESC LIMIT 500
     """.format(cause_clause=cause_clause)
     params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
     rows = db.execute(sql, params).fetchall()
-    return {"rankings": [{"area": row[0], "count": row[1]} for row in rows]}
+
+    # Aggregate rows that resolve to the same neighbourhood name
+    totals: dict[str, int] = {}
+    for lat1, lng1, cnt in rows:
+        name = neighbourhoods.lookup(lat1, lng1)
+        totals[name] = totals.get(name, 0) + cnt
+
+    ranked = sorted(totals.items(), key=lambda x: x[1], reverse=True)
+    return {"rankings": [{"area": area, "count": count} for area, count in ranked]}
 
 
 def duration_histogram(
