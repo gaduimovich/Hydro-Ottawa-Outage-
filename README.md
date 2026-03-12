@@ -4,6 +4,8 @@ A Python web application that scrapes and analyzes power outage data from Hydro 
 
 > **Vibe Coded** with [Claude Code](https://claude.ai/claude-code) and the [Get Shit Done (GSD)](https://github.com/gsd-build/get-shit-done) workflow framework.
 
+https://github.com/user-attachments/assets/fe2b9f68-1457-4729-894c-bd3d91529874
+
 ## Features
 
 - **Live Scraping** — Polls Kubra cluster tiles every 15 minutes, tracking each outage from first detection through resolution
