@@ -181,9 +181,23 @@
   <section id="analytics-section" class="max-w-7xl mx-auto px-4 py-8">
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-xl font-semibold text-slate-800 dark:text-slate-200">Analytics</h2>
-      <select id="cause-select" class="text-sm px-3 py-1.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">
-        <option value="">All causes</option>
-      </select>
+      <div class="flex items-center gap-2">
+        <select id="cause-select" class="text-sm px-3 py-1.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">
+          <option value="">All causes</option>
+        </select>
+        <button onclick="exportData('csv')"
+                class="text-sm px-3 py-1.5 rounded border border-slate-300 dark:border-slate-600
+                       bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700
+                       text-slate-700 dark:text-slate-200 transition-colors">
+          Export CSV
+        </button>
+        <button onclick="exportData('json')"
+                class="text-sm px-3 py-1.5 rounded border border-slate-300 dark:border-slate-600
+                       bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700
+                       text-slate-700 dark:text-slate-200 transition-colors">
+          Export JSON
+        </button>
+      </div>
     </div>
     <!-- Frequency chart: full width -->
     <div class="bg-white dark:bg-slate-800 rounded-lg shadow p-4 mb-6">
@@ -734,6 +748,25 @@
           plugins: { legend: { display: false } },
         }
       });
+    }
+
+    // -----------------------------------------------------------------------
+    // exportData(format)
+    // -----------------------------------------------------------------------
+    function exportData(format) {
+      const params = new URLSearchParams(window.location.search);
+      const exportParams = new URLSearchParams();
+
+      if (params.has('range')) exportParams.set('range', params.get('range'));
+      if (params.has('from'))  exportParams.set('from',  params.get('from'));
+      if (params.has('to'))    exportParams.set('to',    params.get('to'));
+
+      // Read cause filter from dropdown — omit if empty
+      const causeEl = document.getElementById('cause-select');
+      if (causeEl && causeEl.value) exportParams.set('cause', causeEl.value);
+
+      const qs = exportParams.toString() ? '?' + exportParams.toString() : '';
+      window.location.href = '/api/export/' + format + qs;
     }
 
     // -----------------------------------------------------------------------
