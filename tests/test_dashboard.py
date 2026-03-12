@@ -241,6 +241,15 @@ def test_timeline_invalid_range(client):
     assert rv.status_code == 400
 
 
+@pytest.mark.parametrize("preset", ["1h", "6h", "12h", "1d"])
+def test_timeline_filter_preset_subday(seeded_client, preset):
+    """Sub-day presets (1h, 6h, 12h, 1d) return 200 from /api/timeline."""
+    rv = seeded_client.get(f"/api/timeline?range={preset}")
+    assert rv.status_code == 200
+    data = rv.get_json()
+    assert "outages" in data
+
+
 def test_timeline_is_planned_field(seeded_client):
     """Timeline entries include is_planned field with correct values."""
     rv = seeded_client.get("/api/timeline?range=30d")
