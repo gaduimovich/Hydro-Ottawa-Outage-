@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: completed
-stopped_at: Phase 8 context gathered
-last_updated: "2026-03-12T05:13:26.031Z"
-last_activity: "2026-03-12 — Completed quick task 3: Fix heatmap not showing data after area rankings change"
+stopped_at: Completed 08-01-PLAN.md
+last_updated: "2026-03-12T05:42:36.436Z"
+last_activity: "2026-03-12 - Completed quick task 2: Fix area rankings chart to use human-readable neighbourhood names"
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 9
-  completed_plans: 9
+  total_plans: 11
+  completed_plans: 10
   percent: 100
 ---
 
@@ -66,6 +66,8 @@ Recent decisions affecting v1.1:
 - [Phase 07-deeper-analytics]: Histogram bucket split: <5m / 5m-1h / 1-4h / 4-12h / 12h+ (5 buckets) reveals short-outage distribution
 - [Phase 07-deeper-analytics]: COALESCE(end_time, strftime('%s','now')) in histogram so ongoing outages count in correct bucket
 - [Phase 07-deeper-analytics]: Analytics charts wired to pushState/popstate so date range presets trigger chart reload
+- [Phase 08-etr-accuracy]: etr_accuracy() uses two separate COUNT queries for denominator (any etr_type) and numerator (etr_type='timestamp') — keeps coverage math clean
+- [Phase 08-etr-accuracy]: Points query uses MAX(snapshot_id) correlated subquery consistent with existing export query pattern
 
 ### Pending Todos
 
@@ -87,6 +89,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12T05:13:26.024Z
-Stopped at: Phase 8 context gathered
-Resume file: .planning/phases/08-etr-accuracy/08-CONTEXT.md
+Last session: 2026-03-12T05:42:33.467Z
+Stopped at: Completed 08-01-PLAN.md
+Resume file: None

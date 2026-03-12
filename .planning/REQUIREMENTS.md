@@ -9,7 +9,7 @@
 
 - [x] **ANLY-01**: User can view outage frequency chart over time (daily/weekly aggregation)
 - [x] **ANLY-02**: User can view area/neighbourhood rankings by outage history
-- [ ] **ANLY-03**: User can view ETR accuracy analytics (predicted vs actual resolution time)
+- [x] **ANLY-03**: User can view ETR accuracy analytics (predicted vs actual resolution time)
 - [x] **ANLY-04**: User can view outage duration distribution histogram
 - [x] **ANLY-05**: User can filter analytics by cause category
 - [x] **ANLY-06**: User can view cause breakdown by area
@@ -54,7 +54,7 @@
 |-------------|-------|--------|
 | ANLY-01 | Phase 5 | Complete |
 | ANLY-02 | Phase 5 | Complete |
-| ANLY-03 | Phase 8 | Pending |
+| ANLY-03 | Phase 8 | Complete |
 | ANLY-04 | Phase 7 | Complete |
 | ANLY-05 | Phase 5 | Complete |
 | ANLY-06 | Phase 5 | Complete |
