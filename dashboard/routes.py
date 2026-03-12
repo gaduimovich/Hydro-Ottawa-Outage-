@@ -16,6 +16,7 @@ from .analytics_queries import (
     cause_filter_options,
     daily_outage_counts,
     duration_histogram,
+    etr_accuracy,
     heatmap_data,
     outage_frequency,
 )
@@ -183,6 +184,24 @@ def api_analytics_daily_counts():
     cause = request.args.get("cause") or None
     db = get_db()
     return jsonify(daily_outage_counts(db, from_epoch, to_epoch, cause_code=cause))
+
+
+@dashboard_bp.route("/api/analytics/etr-accuracy")
+def api_analytics_etr_accuracy():
+    """Return ETR accuracy scatter data: coverage rate and scatter points.
+
+    Query params:
+      range / from / to — epoch range
+      cause             — optional cause code filter
+    """
+    try:
+        from_epoch, to_epoch = epoch_range_from_params(request.args)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    cause = request.args.get("cause") or None
+    db = get_db()
+    return jsonify(etr_accuracy(db, from_epoch, to_epoch, cause_code=cause))
 
 
 @dashboard_bp.route("/api/analytics/cause-options")

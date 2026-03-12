@@ -426,8 +426,8 @@ def seed_etr_outage(db, fingerprint, scraped_at, resolved_at, etr_timestamp, cau
     )
     db.execute(
         """
-        INSERT INTO outage_snapshots (fingerprint, snapshot_id, etr_type, etr_timestamp)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO outage_snapshots (fingerprint, snapshot_id, etr_type, etr_timestamp, raw_json)
+        VALUES (?, ?, ?, ?, '{}')
         """,
         (fingerprint, snapshot_id, etr_type, etr_timestamp),
     )
@@ -440,8 +440,8 @@ def seed_etr_outage(db, fingerprint, scraped_at, resolved_at, etr_timestamp, cau
             extra_snap_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
             db.execute(
                 """
-                INSERT INTO outage_snapshots (fingerprint, snapshot_id, etr_type, etr_timestamp)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO outage_snapshots (fingerprint, snapshot_id, etr_type, etr_timestamp, raw_json)
+                VALUES (?, ?, ?, ?, '{}')
                 """,
                 (fingerprint, extra_snap_id, extra_etr_type, extra_etr_timestamp),
             )

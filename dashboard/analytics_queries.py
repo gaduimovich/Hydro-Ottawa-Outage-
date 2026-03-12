@@ -245,6 +245,115 @@ def daily_outage_counts(
     return {"days": [{"date": row[0], "count": row[1]} for row in rows]}
 
 
+ETR_ACCURACY_THRESHOLD = 0.30  # 30% minimum coverage to display chart
+
+
+def etr_accuracy(
+    db: sqlite3.Connection,
+    from_epoch: int,
+    to_epoch: int,
+    cause_code: str | None = None,
+) -> dict:
+    """Return ETR accuracy data points and coverage rate for resolved outages.
+
+    ETR Selection Rule: Uses the last etr_type='timestamp' snapshot scraped
+    before or at resolved_at. This represents Hydro Ottawa's final estimate
+    at the time the outage was resolved. Outages with no etr_type snapshots
+    at all are excluded from the coverage denominator entirely — only outages
+    that had at least one snapshot with any non-null etr_type count toward M.
+
+    Args:
+        db:         Open SQLite connection.
+        from_epoch: Start of range, inclusive (Unix epoch seconds).
+        to_epoch:   End of range, inclusive (Unix epoch seconds).
+        cause_code: Optional cause code to filter by.
+
+    Returns:
+        {
+          "coverage": {"n": int, "m": int, "pct": float},
+          "points": [{"fingerprint": str, "cause": str|None, "date": str,
+                      "predicted_hours": float, "actual_hours": float,
+                      "error_hours": float}, ...]
+        }
+    """
+    cause_clause = "AND o.cause = ?" if cause_code else ""
+    params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
+
+    # Denominator (M): resolved outages that had any non-null etr_type snapshot
+    denom_sql = """
+        SELECT COUNT(DISTINCT o.fingerprint)
+        FROM outages o
+        JOIN snapshots s ON s.id = o.first_seen_snapshot_id
+        JOIN outage_snapshots os ON os.fingerprint = o.fingerprint
+        WHERE o.resolved_at IS NOT NULL
+          AND s.scraped_at BETWEEN ? AND ?
+          AND os.etr_type IS NOT NULL
+          {cause_clause}
+    """.format(cause_clause=cause_clause)
+    m = db.execute(denom_sql, params).fetchone()[0]
+
+    # Numerator (N): resolved outages that had a usable etr_type='timestamp' snapshot
+    numer_sql = """
+        SELECT COUNT(DISTINCT o.fingerprint)
+        FROM outages o
+        JOIN snapshots s ON s.id = o.first_seen_snapshot_id
+        JOIN outage_snapshots os ON os.fingerprint = o.fingerprint
+        WHERE o.resolved_at IS NOT NULL
+          AND s.scraped_at BETWEEN ? AND ?
+          AND os.etr_type = 'timestamp'
+          {cause_clause}
+    """.format(cause_clause=cause_clause)
+    n = db.execute(numer_sql, params).fetchone()[0]
+
+    # Points query: one row per outage, using the last timestamp ETR before resolved_at.
+    # Business rule: MAX(snapshot_id) among etr_type='timestamp' snapshots scraped
+    # before or at resolved_at — consistent with export query MAX(snapshot_id) pattern.
+    points_sql = """
+        SELECT
+            o.fingerprint,
+            o.cause,
+            date(o.resolved_at, 'unixepoch') AS resolved_date,
+            os_etr.etr_timestamp,
+            s_first.scraped_at AS outage_start_epoch,
+            o.resolved_at
+        FROM outages o
+        JOIN snapshots s_first ON s_first.id = o.first_seen_snapshot_id
+        JOIN outage_snapshots os_etr
+             ON  os_etr.fingerprint = o.fingerprint
+             AND os_etr.snapshot_id = (
+                   SELECT MAX(os_inner.snapshot_id)
+                   FROM outage_snapshots os_inner
+                   JOIN snapshots s_inner ON s_inner.id = os_inner.snapshot_id
+                   WHERE os_inner.fingerprint = o.fingerprint
+                     AND os_inner.etr_type    = 'timestamp'
+                     AND s_inner.scraped_at  <= o.resolved_at
+             )
+        WHERE o.resolved_at IS NOT NULL
+          AND s_first.scraped_at BETWEEN ? AND ?
+          {cause_clause}
+    """.format(cause_clause=cause_clause)
+    rows = db.execute(points_sql, params).fetchall()
+
+    points = []
+    for fingerprint, cause, resolved_date, etr_timestamp, outage_start_epoch, resolved_at in rows:
+        predicted_hours = round((etr_timestamp - outage_start_epoch) / 3600.0, 2)
+        actual_hours = round((resolved_at - outage_start_epoch) / 3600.0, 2)
+        error_hours = round(predicted_hours - actual_hours, 2)
+        points.append({
+            "fingerprint": fingerprint,
+            "cause": cause,
+            "date": resolved_date,
+            "predicted_hours": predicted_hours,
+            "actual_hours": actual_hours,
+            "error_hours": error_hours,
+        })
+
+    return {
+        "coverage": {"n": n, "m": m, "pct": round(n / m * 100, 1) if m else 0.0},
+        "points": points,
+    }
+
+
 def cause_filter_options(db: sqlite3.Connection) -> dict:
     """Return all distinct cause codes present in the outages table.
 
