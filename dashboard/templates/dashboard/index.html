@@ -864,11 +864,12 @@
       // Add heat layer if we have data
       if (heatPoints.length > 0) {
         heatLayer = L.heatLayer(heatPoints, {
-          radius: 25,
-          blur: 15,
+          radius: 40,
+          blur: 25,
           maxZoom: 15,
-          max: Math.max(...heatPoints.map(p => p[2])),
-          gradient: {0.2: '#ffffb2', 0.4: '#fecc5c', 0.6: '#fd8d3c', 0.8: '#f03b20', 1.0: '#bd0026'}
+          minOpacity: 0.5,
+          max: Math.max(...heatPoints.map(p => p[2]), 1),
+          gradient: {0.0: '#ffffb2', 0.25: '#fecc5c', 0.5: '#fd8d3c', 0.75: '#f03b20', 1.0: '#bd0026'}
         }).addTo(geoHeatmap);
       }
 
