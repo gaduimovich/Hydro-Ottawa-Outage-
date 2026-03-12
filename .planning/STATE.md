@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-03-11)
 Phase: 07-deeper-analytics
 Plan: 2 of 2 (complete)
 Status: Phase complete
-Last activity: 2026-03-12 — completed 07-02: duration histogram and calendar heatmap
+Last activity: 2026-03-12 — Completed quick task 1: Replace calendar heatmap with Leaflet geographic heatmap
 
 Progress: [██████████] 100% (phase 07)
 
@@ -76,6 +76,12 @@ None.
 - [Phase 8]: ETR data coverage is unknown — must run coverage query against production `outages.db` before planning Phase 8
 - [Phase 5]: Cause code vocabulary (human-readable labels for e.g. "OH_TREE") needs DB audit before cause filter dropdown is built
 - [Phase 5]: Area label strategy (grid labels vs. approximate district names) needs UX decision before area rankings ship
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 1 | Replace calendar heatmap with Leaflet geographic heatmap | 2026-03-12 | f6c43b7 | [1-replace-calendar-heatmap-with-leaflet-ge](./quick/1-replace-calendar-heatmap-with-leaflet-ge/) |
 
 ## Session Continuity
 
