@@ -16,7 +16,7 @@
 
 ### Visualization
 
-- [x] **VIZN-01**: User can view calendar heatmap of worst outage periods
+- [x] **VIZN-01**: User can view geographic heatmap of outage hotspots (replaced calendar heatmap — geographic view more useful)
 
 ### Filtering
 
@@ -70,4 +70,4 @@
 
 ---
 *Requirements defined: 2026-03-11*
-*Last updated: 2026-03-11 after v1.1 roadmap creation*
+*Last updated: 2026-03-12 — VIZN-01 updated to geographic heatmap (calendar heatmap no longer relevant)*
