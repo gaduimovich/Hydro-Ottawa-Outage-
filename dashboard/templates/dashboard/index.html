@@ -177,8 +177,37 @@
     </div>
   </aside>
 
+  <!-- ===== ANALYTICS SECTION ===== -->
+  <section id="analytics-section" class="max-w-7xl mx-auto px-4 py-8">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-xl font-semibold text-slate-800 dark:text-slate-200">Analytics</h2>
+      <select id="cause-select" class="text-sm px-3 py-1.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200">
+        <option value="">All causes</option>
+      </select>
+    </div>
+    <!-- Frequency chart: full width -->
+    <div class="bg-white dark:bg-slate-800 rounded-lg shadow p-4 mb-6">
+      <h3 class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Outage Frequency (Daily)</h3>
+      <div class="relative h-64"><canvas id="chart-frequency"></canvas></div>
+    </div>
+    <!-- Cause breakdown + Area rankings: side-by-side on md+ -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="bg-white dark:bg-slate-800 rounded-lg shadow p-4">
+        <h3 class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Cause Breakdown</h3>
+        <div class="relative h-64"><canvas id="chart-cause"></canvas></div>
+      </div>
+      <div class="bg-white dark:bg-slate-800 rounded-lg shadow p-4">
+        <h3 class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Area Rankings</h3>
+        <div class="relative h-64"><canvas id="chart-area"></canvas></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== LEAFLET JS ===== -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- ===== CHART.JS ===== -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 
   <!-- ===== APPLICATION SCRIPT ===== -->
   <script>
@@ -583,6 +612,141 @@
 
       // Auto-refresh freshness every 60 seconds
       setInterval(updateFreshnessBadge, 60_000);
+    })();
+  </script>
+
+  <!-- ===== ANALYTICS SCRIPT ===== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // Analytics — Chart instances
+    // -----------------------------------------------------------------------
+    let charts = {};
+
+    // -----------------------------------------------------------------------
+    // loadCauseOptions()
+    // -----------------------------------------------------------------------
+    async function loadCauseOptions() {
+      let data;
+      try {
+        const resp = await fetch('/api/analytics/cause-options');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        data = await resp.json();
+      } catch {
+        return; // silently ignore — dropdown stays with "All causes" only
+      }
+
+      const select = document.getElementById('cause-select');
+      (data.causes || []).forEach(cause => {
+        if (cause === null) return; // null cause already represented by "All causes"
+        const opt = document.createElement('option');
+        opt.value = cause;
+        opt.textContent = cause;
+        select.appendChild(opt);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // loadAnalytics()
+    // -----------------------------------------------------------------------
+    async function loadAnalytics() {
+      const params = getUrlParams();
+      const causeVal = document.getElementById('cause-select').value;
+
+      // Build common query string
+      const fetchParams = new URLSearchParams();
+      if (params.has('range')) fetchParams.set('range', params.get('range'));
+      if (params.has('from'))  fetchParams.set('from', params.get('from'));
+      if (params.has('to'))    fetchParams.set('to', params.get('to'));
+      if (causeVal) fetchParams.set('cause', encodeURIComponent(causeVal));
+
+      const qs = fetchParams.toString() ? '?' + fetchParams.toString() : '';
+
+      let freqData, causeData, areaData;
+      try {
+        [freqData, causeData, areaData] = await Promise.all([
+          fetch('/api/analytics/frequency' + qs).then(r => r.ok ? r.json() : Promise.reject(r.status)),
+          fetch('/api/analytics/cause-breakdown' + qs).then(r => r.ok ? r.json() : Promise.reject(r.status)),
+          fetch('/api/analytics/area-rankings' + qs).then(r => r.ok ? r.json() : Promise.reject(r.status)),
+        ]);
+      } catch {
+        return; // silently skip chart update on error
+      }
+
+      // Frequency chart
+      charts.frequency?.destroy();
+      charts.frequency = new Chart(document.getElementById('chart-frequency'), {
+        type: 'bar',
+        data: {
+          labels: (freqData.buckets || []).map(b => b.date),
+          datasets: [{
+            label: 'Outages',
+            data: (freqData.buckets || []).map(b => b.count),
+            backgroundColor: 'rgba(59, 130, 246, 0.7)',
+          }]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { ticks: { maxRotation: 45 } } },
+        }
+      });
+
+      // Cause breakdown chart
+      charts.cause?.destroy();
+      charts.cause = new Chart(document.getElementById('chart-cause'), {
+        type: 'bar',
+        data: {
+          labels: (causeData.breakdown || []).map(b => b.cause || 'Unknown'),
+          datasets: [{
+            label: 'Count',
+            data: (causeData.breakdown || []).map(b => b.count),
+            backgroundColor: 'rgba(34, 197, 94, 0.7)',
+          }]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: { legend: { display: false } },
+        }
+      });
+
+      // Area rankings chart
+      charts.area?.destroy();
+      charts.area = new Chart(document.getElementById('chart-area'), {
+        type: 'bar',
+        data: {
+          labels: (areaData.rankings || []).map(r => r.area),
+          datasets: [{
+            label: 'Count',
+            data: (areaData.rankings || []).map(r => r.count),
+            backgroundColor: 'rgba(245, 158, 11, 0.7)',
+          }]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: { legend: { display: false } },
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Analytics initialisation
+    // -----------------------------------------------------------------------
+    document.getElementById('cause-select').addEventListener('change', loadAnalytics);
+
+    // Also reload analytics when browser history changes (range preset / custom range)
+    window.addEventListener('popstate', loadAnalytics);
+
+    (async function initAnalytics() {
+      await loadCauseOptions();
+      loadAnalytics();
     })();
   </script>
 
