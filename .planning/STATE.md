@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: completed
-stopped_at: Completed 08-01-PLAN.md
-last_updated: "2026-03-12T05:42:36.436Z"
+stopped_at: Checkpoint 08-02 Task 2 — awaiting human visual verification
+last_updated: "2026-03-12T06:03:14.000Z"
 last_activity: "2026-03-12 - Completed quick task 2: Fix area rankings chart to use human-readable neighbourhood names"
 progress:
   total_phases: 5
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-03-11)
 
 ## Current Position
 
-Phase: 07-deeper-analytics
-Plan: 2 of 2 (complete)
-Status: Phase complete
-Last activity: 2026-03-12 - Completed quick task 2: Fix area rankings chart to use human-readable neighbourhood names
+Phase: 08-etr-accuracy
+Plan: 2 of 2 (checkpoint — awaiting human verify)
+Status: Checkpoint — visual verification pending
+Last activity: 2026-03-12 - Completed 08-02 Task 1: ETR accuracy scatter chart and 2-column layout
 
-Progress: [██████████] 100% (phase 07)
+Progress: [█████████░] 90% (phase 08)
 
 ## Performance Metrics
 
@@ -68,6 +68,8 @@ Recent decisions affecting v1.1:
 - [Phase 07-deeper-analytics]: Analytics charts wired to pushState/popstate so date range presets trigger chart reload
 - [Phase 08-etr-accuracy]: etr_accuracy() uses two separate COUNT queries for denominator (any etr_type) and numerator (etr_type='timestamp') — keeps coverage math clean
 - [Phase 08-etr-accuracy]: Points query uses MAX(snapshot_id) correlated subquery consistent with existing export query pattern
+- [Phase 08-etr-accuracy]: ETR scatter reference diagonal is second type:line dataset — avoids chartjs-plugin-annotation CDN dependency
+- [Phase 08-etr-accuracy]: maxVal for reference line computed dynamically with 1.1x buffer so line always extends past all data points
 
 ### Pending Todos
 

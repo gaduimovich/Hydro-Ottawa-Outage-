@@ -24,7 +24,7 @@
 - [x] **Phase 5: Core Charts** - Deliver frequency, cause breakdown, and area rankings charts with cause category filter (completed 2026-03-12)
 - [x] **Phase 6: Data Export** - Streaming CSV and JSON export endpoints, filter-aware (completed 2026-03-12)
 - [x] **Phase 7: Deeper Analytics** - Duration histogram and calendar heatmap (new cal-heatmap library) (completed 2026-03-12)
-- [ ] **Phase 8: ETR Accuracy** - ETR accuracy chart with data quality validation and coverage rate indicator
+- [x] **Phase 8: ETR Accuracy** - ETR accuracy chart with data quality validation and coverage rate indicator (completed 2026-03-12)
 
 ## Phase Details
 
@@ -95,7 +95,7 @@ Plans:
   2. Chart displays a coverage rate ("N of M outages had a usable ETR") alongside the visualization
   3. If coverage is below 30%, the chart is replaced with a message explaining insufficient data rather than showing a misleading average
   4. The business rule for which ETR value to use when ETR changed across multiple snapshots is documented in code comments
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 08-01-PLAN.md — TDD backend: etr_accuracy() query function and API route
 - [ ] 08-02-PLAN.md — Frontend scatter chart with coverage guard and 2-column layout
@@ -113,4 +113,4 @@ Plans:
 | 5. Core Charts | 3/3 | Complete   | 2026-03-12 | - |
 | 6. Data Export | 1/2 | Complete    | 2026-03-12 | - |
 | 7. Deeper Analytics | 2/2 | Complete   | 2026-03-12 | - |
-| 8. ETR Accuracy | 1/2 | In Progress|  | - |
+| 8. ETR Accuracy | 2/2 | Complete   | 2026-03-12 | - |
