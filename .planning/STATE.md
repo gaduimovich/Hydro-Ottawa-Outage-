@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: planning
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-03-12T03:51:34.471Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-03-12T03:55:28.996Z"
 last_activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
 progress:
   total_phases: 5
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 7
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -59,6 +59,8 @@ Recent decisions affecting v1.1:
 - [Phase 05-core-charts]: Chart.js 4 via CDN, destroy-before-recreate pattern, empty cause param omitted
 - [Phase 06-data-export]: get_db() called inside generator function — prevents Flask app context teardown during streaming
 - [Phase 06-data-export]: JSON streaming format: yield open bracket + comma-prefixed row objects + close bracket — valid JSON array without buffering all rows
+- [Phase 06-data-export]: window.location.href used for export downloads — Content-Disposition:attachment handles browser save dialog
+- [Phase 06-data-export]: exportData() omits empty cause param to prevent accidental blank WHERE clause match
 
 ### Pending Todos
 
@@ -72,6 +74,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12T03:51:34.469Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-03-12T03:55:28.994Z
+Stopped at: Completed 06-02-PLAN.md
 Resume file: None
