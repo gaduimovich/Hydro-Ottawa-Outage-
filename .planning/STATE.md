@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: planning
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-03-12T03:56:59.637Z"
+stopped_at: Completed 07-01-PLAN.md
+last_updated: "2026-03-12T04:26:10.732Z"
 last_activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 7
-  completed_plans: 7
+  total_plans: 9
+  completed_plans: 8
   percent: 0
 ---
 
@@ -61,6 +61,8 @@ Recent decisions affecting v1.1:
 - [Phase 06-data-export]: JSON streaming format: yield open bracket + comma-prefixed row objects + close bracket — valid JSON array without buffering all rows
 - [Phase 06-data-export]: window.location.href used for export downloads — Content-Disposition:attachment handles browser save dialog
 - [Phase 06-data-export]: exportData() omits empty cause param to prevent accidental blank WHERE clause match
+- [Phase 07-deeper-analytics]: daily_outage_counts: cause filter in JOIN ON not WHERE ensures zero-outage days still appear with count=0
+- [Phase 07-deeper-analytics]: duration_histogram: Python ordered list + dict.get() for fixed bucket order — SQLite GROUP BY ordering unreliable for CASE aliases
 
 ### Pending Todos
 
@@ -74,6 +76,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12T03:55:28.994Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-03-12T04:26:07.874Z
+Stopped at: Completed 07-01-PLAN.md
 Resume file: None
