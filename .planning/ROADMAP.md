@@ -67,7 +67,10 @@ Plans:
   2. User can click an Export JSON button and receive a `.json` file containing all outages matching the current filter state
   3. Exports respect the active cause filter and date range — not just raw full-table dumps
   4. Export endpoints use `stream_with_context` streaming (never `fetchall()`) — server memory stays flat on large ranges
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 06-01-PLAN.md — Streaming CSV/JSON export routes with TDD tests
+- [ ] 06-02-PLAN.md — Export buttons in dashboard UI
 
 ### Phase 7: Deeper Analytics
 **Goal**: Users can view outage duration distribution and a calendar heatmap of worst outage periods, with scraper-downtime gaps visually distinguished from zero-outage days
@@ -102,6 +105,6 @@ Plans:
 | 3. Dashboard | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 4. Analytics Foundation | 2/2 | Complete   | 2026-03-12 | - |
 | 5. Core Charts | 3/3 | Complete   | 2026-03-12 | - |
-| 6. Data Export | v1.1 | 0/? | Not started | - |
+| 6. Data Export | v1.1 | 0/2 | Planning | - |
 | 7. Deeper Analytics | v1.1 | 0/? | Not started | - |
 | 8. ETR Accuracy | v1.1 | 0/? | Not started | - |
