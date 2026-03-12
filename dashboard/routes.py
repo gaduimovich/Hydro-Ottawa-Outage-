@@ -6,6 +6,12 @@ Exports:
 """
 from flask import Blueprint, jsonify, render_template, request
 
+from .analytics_queries import (
+    area_rankings,
+    cause_breakdown,
+    cause_filter_options,
+    outage_frequency,
+)
 from .queries import (
     epoch_range_from_params,
     get_db,
@@ -58,6 +64,66 @@ def api_outage_detail(fingerprint: str):
     if detail is None:
         return jsonify({"error": "Outage not found"}), 404
     return jsonify(detail)
+
+
+@dashboard_bp.route("/api/analytics/frequency")
+def api_analytics_frequency():
+    """Return outage counts bucketed by day.
+
+    Query params:
+      range / from / to — epoch range (same as /api/timeline)
+      cause             — optional cause code filter
+    """
+    try:
+        from_epoch, to_epoch = epoch_range_from_params(request.args)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    cause = request.args.get("cause") or None
+    db = get_db()
+    return jsonify(outage_frequency(db, from_epoch, to_epoch, cause_code=cause))
+
+
+@dashboard_bp.route("/api/analytics/cause-breakdown")
+def api_analytics_cause_breakdown():
+    """Return outage counts grouped by cause code.
+
+    Query params:
+      range / from / to — epoch range
+      cause             — optional cause code filter
+    """
+    try:
+        from_epoch, to_epoch = epoch_range_from_params(request.args)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    cause = request.args.get("cause") or None
+    db = get_db()
+    return jsonify(cause_breakdown(db, from_epoch, to_epoch, cause_code=cause))
+
+
+@dashboard_bp.route("/api/analytics/area-rankings")
+def api_analytics_area_rankings():
+    """Return outage counts grouped by geographic grid area.
+
+    Query params:
+      range / from / to — epoch range
+      cause             — optional cause code filter
+    """
+    try:
+        from_epoch, to_epoch = epoch_range_from_params(request.args)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    cause = request.args.get("cause") or None
+    db = get_db()
+    return jsonify(area_rankings(db, from_epoch, to_epoch, cause_code=cause))
+
+
+@dashboard_bp.route("/api/analytics/cause-options")
+def api_analytics_cause_options():
+    """Return all distinct cause codes for the filter dropdown."""
+    return jsonify(cause_filter_options(get_db()))
 
 
 @dashboard_bp.route("/api/freshness")
