@@ -217,10 +217,29 @@
       </div>
     </div>
 
-    <!-- Duration histogram: full width -->
-    <div class="bg-white dark:bg-slate-800 rounded-lg shadow p-4 mt-6">
-      <h3 class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Duration Distribution</h3>
-      <div class="relative h-64"><canvas id="duration-histogram-chart"></canvas></div>
+    <!-- 2-column row: duration histogram + ETR accuracy -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+      <!-- Duration histogram -->
+      <div class="bg-white dark:bg-slate-800 rounded-xl shadow p-4">
+        <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">Duration Distribution</h3>
+        <div class="relative h-64"><canvas id="duration-histogram-chart"></canvas></div>
+      </div>
+
+      <!-- ETR accuracy scatter -->
+      <div class="bg-white dark:bg-slate-800 rounded-xl shadow p-4">
+        <div class="flex items-center gap-1 mb-1">
+          <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-300">ETR Accuracy</h3>
+          <span title="Uses last recorded ETR before resolution" class="cursor-help text-slate-400 text-xs">(?)</span>
+        </div>
+        <!-- Coverage subtitle injected by JS: "Coverage: 8 of 8 (100%)" -->
+        <p id="etr-coverage-text" class="text-xs text-slate-500 dark:text-slate-400 mb-2"></p>
+        <!-- Chart canvas — hidden when coverage < 30% -->
+        <div id="etr-accuracy-container" class="relative h-64">
+          <canvas id="etr-accuracy-chart"></canvas>
+        </div>
+        <!-- Low-coverage message — hidden when coverage >= 30% -->
+        <div id="etr-low-coverage" class="hidden text-sm text-slate-500 dark:text-slate-400 py-8 text-center"></div>
+      </div>
     </div>
 
     <!-- Geographic heatmap: full width -->
@@ -815,6 +834,120 @@
     }
 
     // -----------------------------------------------------------------------
+    // loadEtrAccuracy()
+    // -----------------------------------------------------------------------
+    async function loadEtrAccuracy() {
+      const params = getUrlParams();
+      const causeVal = document.getElementById('cause-select').value;
+
+      const fetchParams = new URLSearchParams();
+      if (params.has('range')) fetchParams.set('range', params.get('range'));
+      if (params.has('from'))  fetchParams.set('from', params.get('from'));
+      if (params.has('to'))    fetchParams.set('to', params.get('to'));
+      if (causeVal) fetchParams.set('cause', encodeURIComponent(causeVal));
+
+      const qs = fetchParams.toString() ? '?' + fetchParams.toString() : '';
+
+      let etrData;
+      try {
+        const resp = await fetch('/api/analytics/etr-accuracy' + qs);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        etrData = await resp.json();
+      } catch {
+        return; // silently skip on error
+      }
+
+      const coverage = etrData.coverage || { n: 0, m: 0, pct: 0 };
+      const points = etrData.points || [];
+      const container = document.getElementById('etr-accuracy-container');
+      const lowCovDiv = document.getElementById('etr-low-coverage');
+      const coverageText = document.getElementById('etr-coverage-text');
+
+      // No resolved outages in range at all
+      if (coverage.m === 0) {
+        container.classList.add('hidden');
+        lowCovDiv.classList.remove('hidden');
+        lowCovDiv.textContent = 'No resolved outages with ETR data in this range.';
+        coverageText.textContent = '';
+        charts.etrAccuracy?.destroy();
+        return;
+      }
+
+      // Low-coverage guard: < 30%
+      if (coverage.pct < 30) {
+        container.classList.add('hidden');
+        lowCovDiv.classList.remove('hidden');
+        lowCovDiv.textContent =
+          `ETR accuracy will appear here once more outages with estimated restoration times are recorded. Currently ${coverage.n} of ${coverage.m}.`;
+        coverageText.textContent = '';
+        charts.etrAccuracy?.destroy();
+        return;
+      }
+
+      // Normal state: show chart
+      container.classList.remove('hidden');
+      lowCovDiv.classList.add('hidden');
+      coverageText.textContent = `Coverage: ${coverage.n} of ${coverage.m} outages (${coverage.pct}%)`;
+
+      const maxVal = points.length > 0
+        ? Math.ceil(Math.max(...points.map(p => Math.max(p.predicted_hours, p.actual_hours))) * 1.1)
+        : 1;
+
+      charts.etrAccuracy?.destroy();
+      charts.etrAccuracy = new Chart(document.getElementById('etr-accuracy-chart'), {
+        type: 'scatter',
+        data: {
+          datasets: [
+            {
+              label: 'Outages',
+              data: points.map(p => ({ x: p.predicted_hours, y: p.actual_hours, meta: p })),
+              pointRadius: 5,
+              pointHoverRadius: 7,
+              backgroundColor: 'rgba(99, 102, 241, 0.7)',
+            },
+            {
+              // Reference line: ETR = actual (perfect prediction)
+              type: 'line',
+              label: 'ETR = Actual',
+              data: [{ x: 0, y: 0 }, { x: maxVal, y: maxVal }],
+              borderColor: 'rgba(100, 116, 139, 0.5)',
+              borderDash: [6, 4],
+              pointRadius: 0,
+              tension: 0,
+            }
+          ]
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  if (ctx.datasetIndex === 1) return null; // hide ref line tooltip
+                  const p = ctx.raw.meta;
+                  return [
+                    `Cause: ${p.cause || 'Unknown'}`,
+                    `Date: ${p.date}`,
+                    `Predicted: ${p.predicted_hours}h`,
+                    `Actual: ${p.actual_hours}h`,
+                    `Error: ${p.error_hours}h`,
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: { title: { display: true, text: 'Predicted (hours)' }, beginAtZero: true },
+            y: { title: { display: true, text: 'Actual (hours)' }, beginAtZero: true },
+          }
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
     // loadHeatmap()
     // -----------------------------------------------------------------------
     async function loadHeatmap() {
@@ -900,6 +1033,7 @@
     function refreshAnalytics() {
       loadAnalytics();
       loadHistogram();
+      loadEtrAccuracy();
       loadHeatmap();
     }
 
