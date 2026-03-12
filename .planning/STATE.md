@@ -5,7 +5,7 @@ milestone_name: Analytics
 status: completed
 stopped_at: Phase 8 context gathered
 last_updated: "2026-03-12T05:13:26.031Z"
-last_activity: "2026-03-12 — Completed quick task 2: Fix area rankings chart to use human-readable neighbourhood names"
+last_activity: "2026-03-12 — Completed quick task 3: Fix heatmap not showing data after area rankings change"
 progress:
   total_phases: 5
   completed_phases: 4
@@ -83,6 +83,7 @@ None.
 |---|-------------|------|--------|--------|-----------|
 | 1 | Replace calendar heatmap with Leaflet geographic heatmap | 2026-03-12 | f6c43b7 | | [1-replace-calendar-heatmap-with-leaflet-ge](./quick/1-replace-calendar-heatmap-with-leaflet-ge/) |
 | 2 | Fix area rankings chart to use human-readable neighbourhood names | 2026-03-12 | e0e9a47 | Verified | [2-fix-area-rankings-chart-to-use-human-rea](./quick/2-fix-area-rankings-chart-to-use-human-rea/) |
+| 3 | Fix heatmap not showing data after area rankings change | 2026-03-12 | b5eb78b | Completed | [3-fix-heatmap-not-showing-data-after-area-](./quick/3-fix-heatmap-not-showing-data-after-area-/) |
 
 ## Session Continuity
 
