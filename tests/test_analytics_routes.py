@@ -55,7 +55,7 @@ def test_duration_histogram_route(client):
     data = resp.get_json()
     assert "buckets" in data
     assert isinstance(data["buckets"], list)
-    assert len(data["buckets"]) == 4
+    assert len(data["buckets"]) == 5
     for bucket in data["buckets"]:
         assert "label" in bucket
         assert "count" in bucket
@@ -67,7 +67,7 @@ def test_duration_histogram_route_with_cause(client):
     assert resp.status_code == 200
     data = resp.get_json()
     assert "buckets" in data
-    assert len(data["buckets"]) == 4
+    assert len(data["buckets"]) == 5
 
 
 # ---------------------------------------------------------------------------
