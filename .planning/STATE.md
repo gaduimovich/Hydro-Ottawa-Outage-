@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: planning
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-03-12T00:48:03.657Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-03-12T00:50:06.602Z"
 last_activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -54,6 +54,8 @@ Recent decisions affecting v1.1:
 - [Phase 04-analytics-foundation]: Sub-day preset tests written to test_analytics_indexes.py (not test_analytics_queries.py) — existing file is Phase 5 stub with broken import
 - [Phase 05-core-charts]: Use snapshots.scraped_at BETWEEN for epoch range filtering (not outages.start_time which is TEXT)
 - [Phase 05-core-charts]: str.format() with cause_clause placeholder for conditional SQL in analytics queries
+- [Phase 05-core-charts]: Analytics routes reuse epoch_range_from_params from queries.py — no new date parsing logic
+- [Phase 05-core-charts]: Cause param normalization: request.args.get('cause') or None — empty string becomes None, prevents accidental WHERE clause match
 
 ### Pending Todos
 
@@ -67,6 +69,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12T00:48:00.124Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-03-12T00:50:03.428Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None

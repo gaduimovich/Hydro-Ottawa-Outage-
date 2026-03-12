@@ -52,7 +52,7 @@ Plans:
   3. User sees a horizontal bar chart of area/neighbourhood rankings by outage count
   4. User can select a cause category from a dropdown and all three charts update to show only that cause
   5. All charts have animations disabled and the API caps responses at 500 data points
-**Plans:** 1/3 plans executed
+**Plans:** 2/3 plans executed
 Plans:
 - [ ] 05-01-PLAN.md — Behavioral tests and real SQL aggregation queries
 - [ ] 05-02-PLAN.md — Analytics API routes and integration tests
@@ -101,7 +101,7 @@ Plans:
 | 2. Data Lifecycle | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 3. Dashboard | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 4. Analytics Foundation | 2/2 | Complete   | 2026-03-12 | - |
-| 5. Core Charts | 1/3 | In Progress|  | - |
+| 5. Core Charts | 2/3 | In Progress|  | - |
 | 6. Data Export | v1.1 | 0/? | Not started | - |
 | 7. Deeper Analytics | v1.1 | 0/? | Not started | - |
 | 8. ETR Accuracy | v1.1 | 0/? | Not started | - |
