@@ -22,7 +22,7 @@
 
 - [x] **Phase 4: Analytics Foundation** - Add analytics DB indexes, extend filter presets to sub-day granularity, scaffold analytics query module (completed 2026-03-12)
 - [x] **Phase 5: Core Charts** - Deliver frequency, cause breakdown, and area rankings charts with cause category filter (completed 2026-03-12)
-- [ ] **Phase 6: Data Export** - Streaming CSV and JSON export endpoints, filter-aware
+- [x] **Phase 6: Data Export** - Streaming CSV and JSON export endpoints, filter-aware (completed 2026-03-12)
 - [ ] **Phase 7: Deeper Analytics** - Duration histogram and calendar heatmap (new cal-heatmap library)
 - [ ] **Phase 8: ETR Accuracy** - ETR accuracy chart with data quality validation and coverage rate indicator
 
@@ -67,7 +67,7 @@ Plans:
   2. User can click an Export JSON button and receive a `.json` file containing all outages matching the current filter state
   3. Exports respect the active cause filter and date range — not just raw full-table dumps
   4. Export endpoints use `stream_with_context` streaming (never `fetchall()`) — server memory stays flat on large ranges
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 06-01-PLAN.md — Streaming CSV/JSON export routes with TDD tests
 - [ ] 06-02-PLAN.md — Export buttons in dashboard UI
@@ -105,6 +105,6 @@ Plans:
 | 3. Dashboard | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 4. Analytics Foundation | 2/2 | Complete   | 2026-03-12 | - |
 | 5. Core Charts | 3/3 | Complete   | 2026-03-12 | - |
-| 6. Data Export | 1/2 | In Progress|  | - |
+| 6. Data Export | 1/2 | Complete    | 2026-03-12 | - |
 | 7. Deeper Analytics | v1.1 | 0/? | Not started | - |
 | 8. ETR Accuracy | v1.1 | 0/? | Not started | - |
