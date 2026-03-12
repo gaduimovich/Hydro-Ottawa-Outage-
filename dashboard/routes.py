@@ -4,7 +4,11 @@ dashboard/routes.py — Blueprint with API routes and dashboard page.
 Exports:
   dashboard_bp — Flask Blueprint registered on the app factory.
 """
-from flask import Blueprint, jsonify, render_template, request
+import csv
+import io
+import json
+
+from flask import Blueprint, Response, jsonify, render_template, request, stream_with_context
 
 from .analytics_queries import (
     area_rankings,
@@ -131,3 +135,133 @@ def api_freshness():
     """Return last successful scrape timestamp."""
     db = get_db()
     return jsonify(get_freshness(db))
+
+
+# ---------------------------------------------------------------------------
+# Export SQL
+# ---------------------------------------------------------------------------
+
+_EXPORT_SQL = """
+    SELECT
+        o.fingerprint,
+        o.start_time,
+        o.cause,
+        o.is_planned,
+        o.lat,
+        o.lng,
+        o.resolved_at,
+        s_first.scraped_at AS first_seen_at,
+        os_latest.cust_affected,
+        os_latest.crew_status,
+        os_latest.etr,
+        os_latest.etr_type
+    FROM outages o
+    JOIN snapshots s_first ON s_first.id = o.first_seen_snapshot_id
+    JOIN outage_snapshots os_latest
+         ON  os_latest.fingerprint = o.fingerprint
+         AND os_latest.snapshot_id = (
+               SELECT MAX(snapshot_id)
+               FROM outage_snapshots
+               WHERE fingerprint = o.fingerprint
+         )
+    WHERE s_first.scraped_at BETWEEN ? AND ?
+    {cause_clause}
+    ORDER BY s_first.scraped_at DESC
+"""
+
+_EXPORT_COLUMNS = [
+    "fingerprint",
+    "start_time",
+    "cause",
+    "is_planned",
+    "lat",
+    "lng",
+    "resolved_at",
+    "first_seen_at",
+    "cust_affected",
+    "crew_status",
+    "etr",
+    "etr_type",
+]
+
+
+# ---------------------------------------------------------------------------
+# Export endpoints
+# ---------------------------------------------------------------------------
+
+@dashboard_bp.route("/api/export/csv")
+def api_export_csv():
+    """Stream outage data as a downloadable CSV file.
+
+    Query params:
+      range / from / to — epoch range (same as /api/timeline)
+      cause             — optional cause code filter
+    """
+    try:
+        from_epoch, to_epoch = epoch_range_from_params(request.args)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    cause = request.args.get("cause") or None
+    cause_clause = "AND o.cause = ?" if cause else ""
+    sql = _EXPORT_SQL.format(cause_clause=cause_clause)
+    params = (from_epoch, to_epoch, cause) if cause else (from_epoch, to_epoch)
+
+    def generate():
+        db = get_db()
+        # Yield header row
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(_EXPORT_COLUMNS)
+        yield buf.getvalue()
+
+        # Yield data rows — iterate cursor directly, never fetchall()
+        cursor = db.execute(sql, params)
+        for row in cursor:
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(list(row))
+            yield buf.getvalue()
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=outages.csv"},
+    )
+
+
+@dashboard_bp.route("/api/export/json")
+def api_export_json():
+    """Stream outage data as a downloadable JSON file.
+
+    Query params:
+      range / from / to — epoch range (same as /api/timeline)
+      cause             — optional cause code filter
+    """
+    try:
+        from_epoch, to_epoch = epoch_range_from_params(request.args)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    cause = request.args.get("cause") or None
+    cause_clause = "AND o.cause = ?" if cause else ""
+    sql = _EXPORT_SQL.format(cause_clause=cause_clause)
+    params = (from_epoch, to_epoch, cause) if cause else (from_epoch, to_epoch)
+
+    def generate():
+        db = get_db()
+        yield "[\n"
+        cursor = db.execute(sql, params)
+        first = True
+        for row in cursor:
+            obj = dict(zip(_EXPORT_COLUMNS, list(row)))
+            prefix = "" if first else ","
+            yield prefix + json.dumps(obj)
+            first = False
+        yield "\n]"
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="application/json",
+        headers={"Content-Disposition": "attachment; filename=outages.json"},
+    )
