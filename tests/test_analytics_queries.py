@@ -275,10 +275,10 @@ def seed_resolved_outage(db, fingerprint, scraped_at, resolved_at, cause=None):
 
 
 def test_duration_histogram_shape(db):
-    """duration_histogram returns {"buckets": [...]} with exactly 4 items, each with label and count."""
+    """duration_histogram returns {"buckets": [...]} with exactly 5 items, each with label and count."""
     result = duration_histogram(db, 0, 9999999999)
     assert "buckets" in result
-    assert len(result["buckets"]) == 4
+    assert len(result["buckets"]) == 5
     for bucket in result["buckets"]:
         assert "label" in bucket
         assert isinstance(bucket["label"], str)
@@ -287,10 +287,10 @@ def test_duration_histogram_shape(db):
 
 
 def test_duration_histogram_ordering(db):
-    """Buckets always returned in order: 0-1h, 1-4h, 4-12h, 12h+."""
+    """Buckets always returned in order: <5m, 5m-1h, 1-4h, 4-12h, 12h+."""
     result = duration_histogram(db, 0, 9999999999)
     labels = [b["label"] for b in result["buckets"]]
-    assert labels == ["0-1h", "1-4h", "4-12h", "12h+"]
+    assert labels == ["<5m", "5m-1h", "1-4h", "4-12h", "12h+"]
 
 
 def test_duration_histogram_excludes_ongoing(db):
@@ -313,7 +313,7 @@ def test_duration_histogram_excludes_ongoing(db):
 
 def test_duration_histogram_cause_filter(db):
     """Passing cause_code narrows results to that cause only."""
-    # Seed a 30-minute (1800s) OH_TREE outage (0-1h bucket) and a SW_OP outage
+    # Seed a 30-minute (1800s) OH_TREE outage (5m-1h bucket) and a SW_OP outage
     seed_resolved_outage(db, "fp-hist-001", scraped_at=1000, resolved_at=2800, cause="OH_TREE")
     seed_resolved_outage(db, "fp-hist-002", scraped_at=2000, resolved_at=3800, cause="SW_OP")
 

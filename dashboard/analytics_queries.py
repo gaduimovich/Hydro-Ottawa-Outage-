@@ -135,14 +135,15 @@ def duration_histogram(
         cause_code: Optional cause code to filter by.
 
     Returns:
-        {"buckets": [{"label": "0-1h", "count": int}, ...]}
-        Buckets always returned in order: 0-1h, 1-4h, 4-12h, 12h+
+        {"buckets": [{"label": "<5m", "count": int}, ...]}
+        Buckets always returned in order: <5m, 5m-1h, 1-4h, 4-12h, 12h+
     """
     cause_clause = "AND o.cause = ?" if cause_code else ""
     sql = """
         SELECT
             CASE
-                WHEN (o.resolved_at - s.scraped_at) < 3600  THEN '0-1h'
+                WHEN (o.resolved_at - s.scraped_at) < 300   THEN '<5m'
+                WHEN (o.resolved_at - s.scraped_at) < 3600  THEN '5m-1h'
                 WHEN (o.resolved_at - s.scraped_at) < 14400 THEN '1-4h'
                 WHEN (o.resolved_at - s.scraped_at) < 43200 THEN '4-12h'
                 ELSE '12h+'
@@ -157,7 +158,7 @@ def duration_histogram(
     """.format(cause_clause=cause_clause)
     params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
     rows = {row[0]: row[1] for row in db.execute(sql, params).fetchall()}
-    ordered = ["0-1h", "1-4h", "4-12h", "12h+"]
+    ordered = ["<5m", "5m-1h", "1-4h", "4-12h", "12h+"]
     return {"buckets": [{"label": b, "count": rows.get(b, 0)} for b in ordered]}
 
 
