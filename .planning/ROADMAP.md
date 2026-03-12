@@ -81,7 +81,10 @@ Plans:
   2. User sees a GitHub-style calendar heatmap where each cell represents one day colored by outage count
   3. Days with no scraper data are visually distinct from days with zero outages in the heatmap
   4. Heatmap uses log or sqrt color scale so a single storm day does not wash out all others
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 07-01-PLAN.md — TDD backend queries and API routes for histogram and heatmap
+- [ ] 07-02-PLAN.md — Frontend histogram chart and Cal-Heatmap calendar visualization
 
 ### Phase 8: ETR Accuracy
 **Goal**: Users can view how accurately Hydro Ottawa's estimated restoration times compare to actual resolution times, with a data coverage rate shown so the chart is never silently misleading
@@ -106,5 +109,5 @@ Plans:
 | 4. Analytics Foundation | 2/2 | Complete   | 2026-03-12 | - |
 | 5. Core Charts | 3/3 | Complete   | 2026-03-12 | - |
 | 6. Data Export | 1/2 | Complete    | 2026-03-12 | - |
-| 7. Deeper Analytics | v1.1 | 0/? | Not started | - |
+| 7. Deeper Analytics | v1.1 | 0/2 | Planning | - |
 | 8. ETR Accuracy | v1.1 | 0/? | Not started | - |
