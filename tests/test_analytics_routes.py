@@ -91,3 +91,22 @@ def test_daily_counts_route_with_cause(client):
     data = resp.get_json()
     assert "days" in data
     assert isinstance(data["days"], list)
+
+
+# ---------------------------------------------------------------------------
+# /api/analytics/etr-accuracy
+# ---------------------------------------------------------------------------
+
+
+def test_api_etr_accuracy_200(client):
+    """GET /api/analytics/etr-accuracy?range=90d returns 200 with coverage and points keys."""
+    resp = client.get("/api/analytics/etr-accuracy?range=90d")
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert "coverage" in data, f"Missing 'coverage' key in {data}"
+    assert "points" in data, f"Missing 'points' key in {data}"
+    cov = data["coverage"]
+    assert "n" in cov
+    assert "m" in cov
+    assert "pct" in cov
+    assert isinstance(data["points"], list)

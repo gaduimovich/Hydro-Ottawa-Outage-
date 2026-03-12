@@ -11,6 +11,7 @@ from dashboard.analytics_queries import (
     cause_breakdown,
     area_rankings,
     cause_filter_options,
+    etr_accuracy,
 )
 from dashboard.neighbourhoods import lookup
 
@@ -396,3 +397,155 @@ def test_area_rankings_aggregates_by_neighbourhood(db):
     entry = result["rankings"][0]
     assert entry["count"] == 3, f"Expected count=3, got {entry['count']}"
     assert entry["area"] == "Centretown/Downtown", f"Expected neighbourhood name, got {entry['area']!r}"
+
+
+# ---------------------------------------------------------------------------
+# etr_accuracy tests (Phase 8 - ANLY-03)
+# ---------------------------------------------------------------------------
+
+
+def seed_etr_outage(db, fingerprint, scraped_at, resolved_at, etr_timestamp, cause=None,
+                    etr_type="timestamp", extra_snapshots=None):
+    """Insert snapshot, outage, outage_snapshot with ETR data.
+
+    extra_snapshots: list of (scraped_at, etr_type, etr_timestamp) tuples for additional snapshots.
+    Returns (snapshot_id, outage_snapshot_id).
+    """
+    db.execute(
+        "INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (?, 1)",
+        (scraped_at,),
+    )
+    snapshot_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute(
+        """
+        INSERT INTO outages
+            (fingerprint, first_seen_snapshot_id, start_time, cause, resolved_at)
+        VALUES (?, ?, '2026-01-01T00:00:00Z', ?, ?)
+        """,
+        (fingerprint, snapshot_id, cause, resolved_at),
+    )
+    db.execute(
+        """
+        INSERT INTO outage_snapshots (fingerprint, snapshot_id, etr_type, etr_timestamp)
+        VALUES (?, ?, ?, ?)
+        """,
+        (fingerprint, snapshot_id, etr_type, etr_timestamp),
+    )
+    if extra_snapshots:
+        for (extra_scraped_at, extra_etr_type, extra_etr_timestamp) in extra_snapshots:
+            db.execute(
+                "INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (?, 1)",
+                (extra_scraped_at,),
+            )
+            extra_snap_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+            db.execute(
+                """
+                INSERT INTO outage_snapshots (fingerprint, snapshot_id, etr_type, etr_timestamp)
+                VALUES (?, ?, ?, ?)
+                """,
+                (fingerprint, extra_snap_id, extra_etr_type, extra_etr_timestamp),
+            )
+    db.commit()
+    return snapshot_id
+
+
+def test_etr_accuracy_returns_shape(db):
+    """etr_accuracy() returns dict with 'coverage' (n, m, pct) and 'points' list."""
+    seed_etr_outage(
+        db, "fp-etr-001",
+        scraped_at=1000000,
+        resolved_at=1003600,
+        etr_timestamp=1004000,
+        cause="OH_TREE",
+    )
+    result = etr_accuracy(db, 0, 9999999999)
+    assert "coverage" in result
+    assert "points" in result
+    cov = result["coverage"]
+    assert "n" in cov and "m" in cov and "pct" in cov
+    assert isinstance(cov["n"], int)
+    assert isinstance(cov["m"], int)
+    assert isinstance(cov["pct"], float)
+    assert isinstance(result["points"], list)
+    if result["points"]:
+        pt = result["points"][0]
+        for key in ("fingerprint", "cause", "date", "predicted_hours", "actual_hours", "error_hours"):
+            assert key in pt, f"Missing key: {key}"
+
+
+def test_etr_accuracy_coverage_calculation(db):
+    """With 2 resolved outages both having etr_type='timestamp', coverage is n=2, m=2, pct=100.0."""
+    seed_etr_outage(db, "fp-etr-002", scraped_at=1000000, resolved_at=1003600, etr_timestamp=1004000)
+    seed_etr_outage(db, "fp-etr-003", scraped_at=1100000, resolved_at=1103600, etr_timestamp=1104000)
+    result = etr_accuracy(db, 0, 9999999999)
+    assert result["coverage"]["n"] == 2
+    assert result["coverage"]["m"] == 2
+    assert result["coverage"]["pct"] == 100.0
+
+
+def test_etr_accuracy_excludes_no_etr_outages_from_denominator(db):
+    """Outages with no etr_type snapshots at all are excluded from denominator M."""
+    # Outage with etr_type='timestamp' — counts in both n and m
+    seed_etr_outage(db, "fp-etr-004", scraped_at=1000000, resolved_at=1003600, etr_timestamp=1004000)
+    # Outage with no etr_type snapshot at all (insert only outage row, no outage_snapshot)
+    db.execute("INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (?, 1)", (1200000,))
+    no_etr_snap_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute(
+        """
+        INSERT INTO outages (fingerprint, first_seen_snapshot_id, start_time, cause, resolved_at)
+        VALUES ('fp-etr-no-etr', ?, '2026-01-01T00:00:00Z', NULL, 1203600)
+        """,
+        (no_etr_snap_id,),
+    )
+    db.commit()
+    result = etr_accuracy(db, 0, 9999999999)
+    # fp-etr-no-etr has no outage_snapshots at all — excluded from m
+    assert result["coverage"]["m"] == 1, f"Expected m=1, got m={result['coverage']['m']}"
+    assert result["coverage"]["n"] == 1
+
+
+def test_etr_accuracy_cause_filter(db):
+    """Passing cause_code filters points to only matching cause."""
+    seed_etr_outage(db, "fp-etr-005", scraped_at=1000000, resolved_at=1003600,
+                    etr_timestamp=1004000, cause="OH_TREE")
+    seed_etr_outage(db, "fp-etr-006", scraped_at=1100000, resolved_at=1103600,
+                    etr_timestamp=1104000, cause="SW_OP")
+    result = etr_accuracy(db, 0, 9999999999, cause_code="OH_TREE")
+    causes = [pt["cause"] for pt in result["points"]]
+    assert all(c == "OH_TREE" for c in causes), f"Expected only OH_TREE, got {causes}"
+    assert result["coverage"]["n"] == 1
+    assert result["coverage"]["m"] == 1
+
+
+def test_etr_accuracy_uses_last_timestamp_before_resolution(db):
+    """When outage has multiple snapshots, uses the one from the latest snapshot before resolved_at."""
+    # resolved_at=1003600
+    # snapshot1: scraped_at=1000000, etr_type='timestamp', etr_timestamp=1005000 (earlier snapshot)
+    # snapshot2: scraped_at=1002000, etr_type='timestamp', etr_timestamp=1006000 (later, but before resolved)
+    # snapshot3: scraped_at=1009000, etr_type='timestamp', etr_timestamp=1010000 (AFTER resolved — excluded)
+    seed_etr_outage(
+        db, "fp-etr-007",
+        scraped_at=1000000,
+        resolved_at=1003600,
+        etr_timestamp=1005000,  # first snapshot ETR
+        cause="OH_TREE",
+        extra_snapshots=[
+            (1002000, "timestamp", 1006000),   # second snapshot — should be selected (latest before resolved)
+            (1009000, "timestamp", 1010000),   # after resolution — must be excluded
+        ],
+    )
+    result = etr_accuracy(db, 0, 9999999999)
+    assert len(result["points"]) == 1
+    pt = result["points"][0]
+    # predicted_hours based on etr_timestamp=1006000 from snapshot at 1002000
+    # outage_start_epoch = scraped_at of first snapshot = 1000000
+    # predicted_hours = (1006000 - 1000000) / 3600 = 1.6667 hours
+    expected_predicted = round((1006000 - 1000000) / 3600.0, 2)
+    assert pt["predicted_hours"] == expected_predicted, (
+        f"Expected predicted_hours={expected_predicted}, got {pt['predicted_hours']}"
+    )
+
+
+def test_api_etr_accuracy_200(db):
+    """Placeholder — route test is in test_analytics_routes.py."""
+    pass
