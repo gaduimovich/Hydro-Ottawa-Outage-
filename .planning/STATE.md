@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-03-11)
 Phase: 07-deeper-analytics
 Plan: 2 of 2 (complete)
 Status: Phase complete
-Last activity: 2026-03-12 — Completed quick task 1: Replace calendar heatmap with Leaflet geographic heatmap
+Last activity: 2026-03-12 - Completed quick task 2: Fix area rankings chart to use human-readable neighbourhood names
 
 Progress: [██████████] 100% (phase 07)
 
@@ -79,10 +79,10 @@ None.
 
 ### Quick Tasks Completed
 
-| # | Description | Date | Commit | Directory |
-|---|-------------|------|--------|-----------|
-| 1 | Replace calendar heatmap with Leaflet geographic heatmap | 2026-03-12 | f6c43b7 | [1-replace-calendar-heatmap-with-leaflet-ge](./quick/1-replace-calendar-heatmap-with-leaflet-ge/) |
-| 2 | Fix area rankings chart to use human-readable neighbourhood names | 2026-03-12 | e0e9a47 | [2-fix-area-rankings-chart-to-use-human-rea](./quick/2-fix-area-rankings-chart-to-use-human-rea/) |
+| # | Description | Date | Commit | Status | Directory |
+|---|-------------|------|--------|--------|-----------|
+| 1 | Replace calendar heatmap with Leaflet geographic heatmap | 2026-03-12 | f6c43b7 | | [1-replace-calendar-heatmap-with-leaflet-ge](./quick/1-replace-calendar-heatmap-with-leaflet-ge/) |
+| 2 | Fix area rankings chart to use human-readable neighbourhood names | 2026-03-12 | e0e9a47 | Verified | [2-fix-area-rankings-chart-to-use-human-rea](./quick/2-fix-area-rankings-chart-to-use-human-rea/) |
 
 ## Session Continuity
 
