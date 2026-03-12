@@ -37,7 +37,10 @@
   2. Existing date filter presets continue to work identically after the filter change (backward-compatible)
   3. SQLite analytics indexes on `cause`, `resolved_at`, and `etr_timestamp` exist and `EXPLAIN QUERY PLAN` shows index use on aggregation queries
   4. `dashboard/analytics_queries.py` module exists with stub functions and passing unit tests
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 04-01-PLAN.md — Sub-day filter presets and analytics indexes
+- [ ] 04-02-PLAN.md — Analytics query stubs and shape contract tests
 
 ### Phase 5: Core Charts
 **Goal**: Users can view outage frequency over time, cause breakdown, and area rankings — and filter all three by cause category
@@ -86,14 +89,14 @@
 
 ## Progress
 
-**Execution Order:** 4 → 5 → 6 → 7 → 8
+**Execution Order:** 4 -> 5 -> 6 -> 7 -> 8
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 1. Scraper Foundation | v1.0 | 3/3 | Complete | 2026-03-11 |
 | 2. Data Lifecycle | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 3. Dashboard | v1.0 | 2/2 | Complete | 2026-03-11 |
-| 4. Analytics Foundation | v1.1 | 0/? | Not started | - |
+| 4. Analytics Foundation | v1.1 | 0/2 | Not started | - |
 | 5. Core Charts | v1.1 | 0/? | Not started | - |
 | 6. Data Export | v1.1 | 0/? | Not started | - |
 | 7. Deeper Analytics | v1.1 | 0/? | Not started | - |
