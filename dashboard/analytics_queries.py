@@ -124,9 +124,9 @@ def duration_histogram(
     to_epoch: int,
     cause_code: str | None = None,
 ) -> dict:
-    """Return count of resolved outages bucketed by duration.
+    """Return count of outages bucketed by duration.
 
-    Ongoing outages (resolved_at IS NULL) are excluded.
+    Ongoing outages use current time for duration calculation.
 
     Args:
         db:         Open SQLite connection.
@@ -142,17 +142,16 @@ def duration_histogram(
     sql = """
         SELECT
             CASE
-                WHEN (o.resolved_at - s.scraped_at) < 300   THEN '<5m'
-                WHEN (o.resolved_at - s.scraped_at) < 3600  THEN '5m-1h'
-                WHEN (o.resolved_at - s.scraped_at) < 14400 THEN '1-4h'
-                WHEN (o.resolved_at - s.scraped_at) < 43200 THEN '4-12h'
+                WHEN (COALESCE(o.resolved_at, strftime('%s','now')) - s.scraped_at) < 300   THEN '<5m'
+                WHEN (COALESCE(o.resolved_at, strftime('%s','now')) - s.scraped_at) < 3600  THEN '5m-1h'
+                WHEN (COALESCE(o.resolved_at, strftime('%s','now')) - s.scraped_at) < 14400 THEN '1-4h'
+                WHEN (COALESCE(o.resolved_at, strftime('%s','now')) - s.scraped_at) < 43200 THEN '4-12h'
                 ELSE '12h+'
             END AS bucket,
             COUNT(*) AS cnt
         FROM outages o
         JOIN snapshots s ON s.id = o.first_seen_snapshot_id
         WHERE s.scraped_at BETWEEN ? AND ?
-          AND o.resolved_at IS NOT NULL
           {cause_clause}
         GROUP BY bucket
     """.format(cause_clause=cause_clause)

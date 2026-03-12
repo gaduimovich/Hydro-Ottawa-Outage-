@@ -293,8 +293,8 @@ def test_duration_histogram_ordering(db):
     assert labels == ["<5m", "5m-1h", "1-4h", "4-12h", "12h+"]
 
 
-def test_duration_histogram_excludes_ongoing(db):
-    """Outages with resolved_at=NULL are not counted in any bucket."""
+def test_duration_histogram_includes_ongoing(db):
+    """Outages with resolved_at=NULL are bucketed using current time."""
     # Insert an unresolved outage
     db.execute("INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (1000, 1)")
     snapshot_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -308,7 +308,7 @@ def test_duration_histogram_excludes_ongoing(db):
     db.commit()
     result = duration_histogram(db, 0, 9999999999)
     total = sum(b["count"] for b in result["buckets"])
-    assert total == 0, f"Ongoing outage should not appear in histogram, got total={total}"
+    assert total == 1, f"Ongoing outage should appear in histogram, got total={total}"
 
 
 def test_duration_histogram_cause_filter(db):
