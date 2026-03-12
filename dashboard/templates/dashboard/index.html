@@ -14,8 +14,6 @@
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
 
-  <!-- Cal-Heatmap CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/cal-heatmap/dist/cal-heatmap.css" />
 
   <style>
     /* Timeline vertical line */
@@ -225,25 +223,20 @@
       <div class="relative h-64"><canvas id="duration-histogram-chart"></canvas></div>
     </div>
 
-    <!-- Calendar heatmap: full width -->
+    <!-- Geographic heatmap: full width -->
     <div class="bg-white dark:bg-slate-800 rounded-lg shadow p-4 mt-6">
-      <h3 class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Outage Calendar</h3>
-      <div id="cal-heatmap" class="overflow-x-auto"></div>
-      <p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Blank cells = no scraper data</p>
+      <h3 class="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">Outage Heatmap</h3>
+      <div id="geo-heatmap" style="height: 400px; width: 100%; border-radius: 0.5rem; z-index: 0;"></div>
+      <p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Density based on outage location clusters</p>
     </div>
   </section>
 
   <!-- ===== LEAFLET JS ===== -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
 
   <!-- ===== CHART.JS ===== -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
-
-  <!-- ===== D3 (required by Cal-Heatmap) ===== -->
-  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-
-  <!-- ===== CAL-HEATMAP ===== -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/cal-heatmap/4.2.4/cal-heatmap.min.js"></script>
 
   <!-- ===== APPLICATION SCRIPT ===== -->
   <script>
@@ -659,7 +652,8 @@
     // Analytics — Chart instances and heatmap instance
     // -----------------------------------------------------------------------
     let charts = {};
-    let calHeatmap = null;
+    let geoHeatmap = null;
+    let heatLayer = null;
 
     // -----------------------------------------------------------------------
     // loadCauseOptions()
@@ -835,61 +829,51 @@
 
       const qs = fetchParams.toString() ? '?' + fetchParams.toString() : '';
 
-      let heatData;
+      let areaData;
       try {
-        const resp = await fetch('/api/analytics/daily-counts' + qs);
+        const resp = await fetch('/api/analytics/area-rankings' + qs);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        heatData = await resp.json();
+        areaData = await resp.json();
       } catch {
-        return; // silently skip on error
+        return;
       }
 
-      // Destroy previous instance if exists
-      if (calHeatmap) {
-        calHeatmap.destroy();
-        calHeatmap = null;
+      // Parse area string "lat,lng" into [lat, lng, count] for leaflet-heat
+      const heatPoints = (areaData.rankings || []).map(r => {
+        const parts = r.area.split(',');
+        return [parseFloat(parts[0]), parseFloat(parts[1]), r.count];
+      }).filter(p => !isNaN(p[0]) && !isNaN(p[1]));
+
+      // Initialize map once
+      if (!geoHeatmap) {
+        geoHeatmap = L.map('geo-heatmap', { zoomControl: true, scrollWheelZoom: true });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+          maxZoom: 18,
+        }).addTo(geoHeatmap);
+        // Center on Ottawa
+        geoHeatmap.setView([45.4215, -75.6972], 11);
       }
 
-      // Derive start date from from_epoch or earliest day data, fallback to 1 year ago
-      let startDate;
-      if (params.has('from')) {
-        startDate = new Date(params.get('from'));
-      } else if (params.has('range')) {
-        const range = params.get('range');
-        const now = new Date();
-        const rangeMap = { '1h': 1/24, '6h': 6/24, '12h': 12/24, '1d': 1, '7d': 7, '30d': 30, '90d': 90, '1y': 365 };
-        const days = rangeMap[range] || 365;
-        startDate = new Date(now.getTime() - days * 86400 * 1000);
-      } else {
-        startDate = new Date(Date.now() - 365 * 86400 * 1000);
+      // Remove old heat layer if exists
+      if (heatLayer) {
+        geoHeatmap.removeLayer(heatLayer);
+        heatLayer = null;
       }
-      // Clamp to first of that month
-      startDate = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
 
-      calHeatmap = new CalHeatmap();
-      calHeatmap.paint(
-        document.getElementById('cal-heatmap'),
-        {
-          domain: { type: 'month' },
-          subDomain: { type: 'day', width: 14, height: 14 },
-          date: { start: startDate },
-          range: 12,
-          data: {
-            source: heatData.days || [],
-            type: 'json',
-            x: 'date',
-            y: 'count',
-            defaultValue: null,
-          },
-          scale: {
-            color: {
-              scheme: 'Blues',
-              type: 'sqrt',
-              domain: [0, 50],
-            },
-          },
-        }
-      );
+      // Add heat layer if we have data
+      if (heatPoints.length > 0) {
+        heatLayer = L.heatLayer(heatPoints, {
+          radius: 25,
+          blur: 15,
+          maxZoom: 15,
+          max: Math.max(...heatPoints.map(p => p[2])),
+          gradient: {0.2: '#ffffb2', 0.4: '#fecc5c', 0.6: '#fd8d3c', 0.8: '#f03b20', 1.0: '#bd0026'}
+        }).addTo(geoHeatmap);
+      }
+
+      // Invalidate size in case container was hidden
+      setTimeout(() => geoHeatmap.invalidateSize(), 100);
     }
 
     // -----------------------------------------------------------------------
