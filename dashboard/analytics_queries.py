@@ -130,6 +130,39 @@ def area_rankings(
     return {"rankings": [{"area": area, "count": count} for area, count in ranked]}
 
 
+def heatmap_data(
+    db: sqlite3.Connection,
+    from_epoch: int,
+    to_epoch: int,
+    cause_code: str | None = None,
+) -> dict:
+    """Return raw coordinate points for the geographic heatmap.
+
+    Args:
+        db:         Open SQLite connection.
+        from_epoch: Start of range, inclusive (Unix epoch seconds).
+        to_epoch:   End of range, inclusive (Unix epoch seconds).
+        cause_code: Optional cause code to filter by.
+
+    Returns:
+        {"points": [{"lat": float, "lng": float, "count": int}, ...]}
+    """
+    cause_clause = "AND o.cause = ?" if cause_code else ""
+    sql = """
+        SELECT ROUND(o.lat_rounded, 1) AS lat, ROUND(o.lng_rounded, 1) AS lng, COUNT(*) AS cnt
+        FROM outages o
+        JOIN snapshots s ON s.id = o.first_seen_snapshot_id
+        WHERE s.scraped_at BETWEEN ? AND ?
+          AND o.lat_rounded IS NOT NULL
+          {cause_clause}
+        GROUP BY lat, lng
+        ORDER BY cnt DESC LIMIT 500
+    """.format(cause_clause=cause_clause)
+    params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
+    rows = db.execute(sql, params).fetchall()
+    return {"points": [{"lat": row[0], "lng": row[1], "count": row[2]} for row in rows]}
+
+
 def duration_histogram(
     db: sqlite3.Connection,
     from_epoch: int,
