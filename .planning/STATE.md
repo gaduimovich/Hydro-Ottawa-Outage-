@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: planning
-stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-03-12T03:28:53.628Z"
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-03-12T03:51:34.471Z"
 last_activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
 progress:
   total_phases: 5
   completed_phases: 2
-  total_plans: 5
-  completed_plans: 5
+  total_plans: 7
+  completed_plans: 6
   percent: 0
 ---
 
@@ -57,6 +57,8 @@ Recent decisions affecting v1.1:
 - [Phase 05-core-charts]: Analytics routes reuse epoch_range_from_params from queries.py — no new date parsing logic
 - [Phase 05-core-charts]: Cause param normalization: request.args.get('cause') or None — empty string becomes None, prevents accidental WHERE clause match
 - [Phase 05-core-charts]: Chart.js 4 via CDN, destroy-before-recreate pattern, empty cause param omitted
+- [Phase 06-data-export]: get_db() called inside generator function — prevents Flask app context teardown during streaming
+- [Phase 06-data-export]: JSON streaming format: yield open bracket + comma-prefixed row objects + close bracket — valid JSON array without buffering all rows
 
 ### Pending Todos
 
@@ -70,6 +72,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12T00:53:19.658Z
-Stopped at: Completed 05-03-PLAN.md
+Last session: 2026-03-12T03:51:34.469Z
+Stopped at: Completed 06-01-PLAN.md
 Resume file: None

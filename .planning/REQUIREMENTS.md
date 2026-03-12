@@ -24,8 +24,8 @@
 
 ### Export
 
-- [ ] **EXPT-01**: User can export filtered outage data to CSV
-- [ ] **EXPT-02**: User can export filtered outage data to JSON
+- [x] **EXPT-01**: User can export filtered outage data to CSV
+- [x] **EXPT-02**: User can export filtered outage data to JSON
 
 ## Future Requirements
 
@@ -60,8 +60,8 @@
 | ANLY-06 | Phase 5 | Complete |
 | VIZN-01 | Phase 7 | Pending |
 | FILT-01 | Phase 4 | Complete |
-| EXPT-01 | Phase 6 | Pending |
-| EXPT-02 | Phase 6 | Pending |
+| EXPT-01 | Phase 6 | Complete |
+| EXPT-02 | Phase 6 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 10 total
