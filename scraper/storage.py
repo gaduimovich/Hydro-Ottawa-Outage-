@@ -66,6 +66,18 @@ def migrate_db(conn: sqlite3.Connection) -> None:
             else:
                 raise
 
+    # Migration 003: analytics indexes — CREATE INDEX IF NOT EXISTS is fully idempotent
+    migration_path_003 = Path(__file__).parent.parent / "db" / "migrations" / "003_analytics_indexes.sql"
+    sql_003 = migration_path_003.read_text()
+
+    for statement in sql_003.split(";"):
+        lines = [ln for ln in statement.splitlines() if not ln.strip().startswith("--")]
+        stripped = "\n".join(lines).strip()
+        if not stripped:
+            continue
+        conn.execute(stripped)
+        conn.commit()
+
 
 def create_snapshot(
     conn: sqlite3.Connection,

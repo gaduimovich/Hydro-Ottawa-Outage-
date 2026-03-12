@@ -50,11 +50,20 @@ _PRESET_DAYS = {
     "1y": 365,
 }
 
+_PRESET_HOURS = {
+    "1h": 1,
+    "6h": 6,
+    "12h": 12,
+    "1d": 24,
+    "3d": 72,
+}
+
 
 def epoch_range_from_params(args) -> tuple[int, int]:
     """Parse query params into (from_epoch, to_epoch) UTC epoch seconds.
 
     Accepted forms:
+      - range=1h / 6h / 12h / 1d / 3d → last N hours from now
       - range=7d / 30d / 90d / 1y  → last N days from now
       - from=YYYY-MM-DD&to=YYYY-MM-DD → explicit date range (UTC midnight)
       - (no params)                 → defaults to 7d
@@ -70,10 +79,13 @@ def epoch_range_from_params(args) -> tuple[int, int]:
     now = int(time.time())
 
     if range_param is not None:
-        if range_param not in _PRESET_DAYS:
-            raise ValueError(f"Unknown range preset: {range_param!r}")
-        days = _PRESET_DAYS[range_param]
-        return now - days * 86400, now
+        if range_param in _PRESET_DAYS:
+            days = _PRESET_DAYS[range_param]
+            return now - days * 86400, now
+        if range_param in _PRESET_HOURS:
+            hours = _PRESET_HOURS[range_param]
+            return now - hours * 3600, now
+        raise ValueError(f"Unknown range preset: {range_param!r}")
 
     if from_param is not None or to_param is not None:
         # Both must be present

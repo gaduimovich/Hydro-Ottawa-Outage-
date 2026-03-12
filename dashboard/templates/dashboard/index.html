@@ -64,7 +64,26 @@
   <!-- ===== FILTER BAR ===== -->
   <div class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
     <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
-      <!-- Preset buttons -->
+      <!-- Preset buttons — sub-day -->
+      <div class="flex gap-1">
+        <button data-range="1h"  onclick="setFilter('1h')"
+                class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
+                       hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">1h</button>
+        <button data-range="6h"  onclick="setFilter('6h')"
+                class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
+                       hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">6h</button>
+        <button data-range="12h" onclick="setFilter('12h')"
+                class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
+                       hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">12h</button>
+        <button data-range="1d"  onclick="setFilter('1d')"
+                class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
+                       hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">1d</button>
+      </div>
+
+      <!-- Separator between sub-day and day+ groups -->
+      <span class="text-slate-300 dark:text-slate-600 hidden sm:inline">|</span>
+
+      <!-- Preset buttons — day+ -->
       <div class="flex gap-1">
         <button data-range="7d"  onclick="setFilter('7d')"
                 class="preset-btn px-3 py-1.5 text-sm rounded-full border border-slate-300 dark:border-slate-600
