@@ -1,5 +1,30 @@
 # Milestones
 
+## v1.1 Analytics (Shipped: 2026-03-12)
+
+**Phases completed:** 5 phases, 11 plans
+**Files changed:** 54 (+8,456 lines) | **Lines of code:** ~5,000 Python
+**Timeline:** 2026-03-11 → 2026-03-12 (2 days)
+**Git range:** `23b58bc` → `15da067`
+
+**Key accomplishments:**
+- Sub-day filter presets (1h, 6h, 12h, 1d) with analytics DB indexes on cause, resolved_at, etr_timestamp
+- Outage frequency, cause breakdown, and area rankings charts with Chart.js and cause category filtering
+- Streaming CSV/JSON export endpoints (filter-aware, memory-safe via stream_with_context)
+- Duration distribution histogram with 5 time buckets and ongoing outage support
+- ETR accuracy scatter chart with coverage rate indicator and low-data guard (<30% threshold)
+- Geographic Leaflet heatmap of outage hotspots with neighbourhood-labelled area rankings
+
+**Scope change:**
+- VIZN-01 updated from calendar heatmap to geographic heatmap — more useful for spatial analysis
+
+**Tech debt:**
+- Orphaned `/api/analytics/daily-counts` route (calendar heatmap backend, no UI consumer)
+- Stale test assertions in test_analytics_routes.py (bucket count 4→5)
+- Stale docstring in analytics_queries.py referencing hardcoded stubs
+
+---
+
 ## v1.0 MVP (Shipped: 2026-03-11)
 
 **Phases completed:** 3 phases, 7 plans, 12 tasks
