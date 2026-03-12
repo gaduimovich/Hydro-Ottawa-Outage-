@@ -22,7 +22,7 @@ decisions:
 metrics:
   duration: ~2 minutes
   completed: 2026-03-12
-  tasks_completed: 1
+  tasks_completed: 2
   files_modified: 1
 ---
 
@@ -62,9 +62,17 @@ Duration histogram converted from full-width `<div>` to left column of a `grid g
 |------|------|--------|-------|
 | 1 | Add ETR accuracy scatter chart and 2-column layout | d58d46a | dashboard/templates/dashboard/index.html |
 
-## Checkpoint Pending
+## Checkpoint Complete
 
-Task 2 (visual verification) is a `checkpoint:human-verify` gate — awaiting human verification of the rendered chart.
+Task 2 (visual verification) — approved by user. All 10 visual checks passed:
+- Duration histogram and ETR accuracy chart side-by-side on desktop
+- Scatter points with dashed diagonal reference line visible
+- Coverage subtitle showing "Coverage: N of M outages (X%)"
+- Hover tooltips show cause, date, predicted/actual hours, error magnitude
+- Info icon (?) tooltip displays "Uses last recorded ETR before resolution"
+- Cause filter dropdown refreshes chart correctly
+- Date range preset changes refresh chart correctly
+- Mobile width: charts stack vertically
 
 ## Deviations from Plan
 
