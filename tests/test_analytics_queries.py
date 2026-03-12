@@ -12,6 +12,7 @@ from dashboard.analytics_queries import (
     area_rankings,
     cause_filter_options,
 )
+from dashboard.neighbourhoods import lookup
 
 
 @pytest.fixture
@@ -228,8 +229,9 @@ def test_area_rankings_cause_filter(db):
 
     result = area_rankings(db, 0, 9999999999, cause_code="OH_TREE")
     assert len(result["rankings"]) == 1, f"Expected 1 area, got {result['rankings']}"
-    # The area label should contain the OH_TREE coords
-    assert "45.39" in result["rankings"][0]["area"]
+    # The area label should be a non-empty string (neighbourhood name or coord fallback)
+    assert isinstance(result["rankings"][0]["area"], str)
+    assert result["rankings"][0]["area"] != ""
 
 
 # ---------------------------------------------------------------------------
@@ -363,3 +365,34 @@ def test_daily_counts_cause_filter(db):
     result = daily_outage_counts(db, 0, 9999999999, cause_code="OH_TREE")
     assert len(result["days"]) == 1, "Day with snapshot should appear even when cause filter matches nothing"
     assert result["days"][0]["count"] == 0
+
+
+# ---------------------------------------------------------------------------
+# neighbourhood lookup tests (quick-2)
+# ---------------------------------------------------------------------------
+
+
+def test_neighbourhood_lookup_known_coord():
+    """lookup() returns known neighbourhood name for a mapped coordinate."""
+    result = lookup(45.42, -75.69)
+    assert result == "Centretown/Downtown", f"Expected 'Centretown/Downtown', got {result!r}"
+
+
+def test_neighbourhood_lookup_fallback():
+    """lookup() returns formatted coordinate string for unmapped coordinate."""
+    result = lookup(46.0, -74.0)
+    assert result == "46.0, -74.0", f"Expected '46.0, -74.0', got {result!r}"
+
+
+def test_area_rankings_aggregates_by_neighbourhood(db):
+    """Three outages with coords that round to same 1-decimal cell aggregate into one entry."""
+    # All three round to (45.4, -75.7) -> "Centretown/Downtown"
+    seed_outage(db, "fp-nb-001", scraped_at=1000, lat=45.42, lng=-75.69)
+    seed_outage(db, "fp-nb-002", scraped_at=1001, lat=45.38, lng=-75.71)
+    seed_outage(db, "fp-nb-003", scraped_at=1002, lat=45.40, lng=-75.70)
+
+    result = area_rankings(db, 0, 9999999999)
+    assert len(result["rankings"]) == 1, f"Expected 1 aggregated area, got {result['rankings']}"
+    entry = result["rankings"][0]
+    assert entry["count"] == 3, f"Expected count=3, got {entry['count']}"
+    assert entry["area"] == "Centretown/Downtown", f"Expected neighbourhood name, got {entry['area']!r}"
