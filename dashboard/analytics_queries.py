@@ -35,15 +35,18 @@ def outage_frequency(
     Returns:
         {"buckets": [{"date": "YYYY-MM-DD", "count": int}, ...]}
     """
-    # Phase 4 stub — returns hardcoded sample data matching the Phase 5 shape.
-    # Phase 5 will replace this with a real GROUP BY date(start_time) query.
-    return {
-        "buckets": [
-            {"date": "2026-01-01", "count": 3},
-            {"date": "2026-01-02", "count": 7},
-            {"date": "2026-01-03", "count": 2},
-        ]
-    }
+    cause_clause = "AND o.cause = ?" if cause_code else ""
+    sql = """
+        SELECT date(s.scraped_at, 'unixepoch') AS day, COUNT(*) AS cnt
+        FROM outages o
+        JOIN snapshots s ON s.id = o.first_seen_snapshot_id
+        WHERE s.scraped_at BETWEEN ? AND ?
+          {cause_clause}
+        GROUP BY day ORDER BY day LIMIT 500
+    """.format(cause_clause=cause_clause)
+    params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
+    rows = db.execute(sql, params).fetchall()
+    return {"buckets": [{"date": row[0], "count": row[1]} for row in rows]}
 
 
 def cause_breakdown(
@@ -63,14 +66,18 @@ def cause_breakdown(
     Returns:
         {"breakdown": [{"cause": str | None, "count": int}, ...]}
     """
-    # Phase 4 stub — returns hardcoded sample data matching the Phase 5 shape.
-    return {
-        "breakdown": [
-            {"cause": "OH_TREE", "count": 5},
-            {"cause": "STORMWIND", "count": 4},
-            {"cause": None, "count": 3},
-        ]
-    }
+    cause_clause = "AND o.cause = ?" if cause_code else ""
+    sql = """
+        SELECT COALESCE(o.cause, 'Unknown') AS cause, COUNT(*) AS cnt
+        FROM outages o
+        JOIN snapshots s ON s.id = o.first_seen_snapshot_id
+        WHERE s.scraped_at BETWEEN ? AND ?
+          {cause_clause}
+        GROUP BY o.cause ORDER BY cnt DESC LIMIT 500
+    """.format(cause_clause=cause_clause)
+    params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
+    rows = db.execute(sql, params).fetchall()
+    return {"breakdown": [{"cause": row[0], "count": row[1]} for row in rows]}
 
 
 def area_rankings(
@@ -94,14 +101,21 @@ def area_rankings(
     (e.g. "45.3900,-75.7000"). Phase 5 will resolve the UX decision on whether
     to use grid labels or approximate district names.
     """
-    # Phase 4 stub — returns hardcoded sample data matching the Phase 5 shape.
-    return {
-        "rankings": [
-            {"area": "45.3900,-75.7000", "count": 8},
-            {"area": "45.4100,-75.6800", "count": 5},
-            {"area": "45.3700,-75.7200", "count": 3},
-        ]
-    }
+    cause_clause = "AND o.cause = ?" if cause_code else ""
+    sql = """
+        SELECT
+            CAST(ROUND(o.lat_rounded, 2) AS TEXT) || ',' || CAST(ROUND(o.lng_rounded, 2) AS TEXT) AS area,
+            COUNT(*) AS cnt
+        FROM outages o
+        JOIN snapshots s ON s.id = o.first_seen_snapshot_id
+        WHERE s.scraped_at BETWEEN ? AND ?
+          AND o.lat_rounded IS NOT NULL
+          {cause_clause}
+        GROUP BY o.lat_rounded, o.lng_rounded ORDER BY cnt DESC LIMIT 500
+    """.format(cause_clause=cause_clause)
+    params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
+    rows = db.execute(sql, params).fetchall()
+    return {"rankings": [{"area": row[0], "count": row[1]} for row in rows]}
 
 
 def cause_filter_options(db: sqlite3.Connection) -> dict:
