@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: planning
-stopped_at: Completed 04-02-PLAN.md
-last_updated: "2026-03-12T00:06:44.305Z"
+stopped_at: Completed 04-analytics-foundation 04-01-PLAN.md
+last_updated: "2026-03-12T00:07:02.058Z"
 last_activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
 progress:
   total_phases: 5
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -51,6 +51,7 @@ Recent decisions affecting v1.1:
 - Export uses `stream_with_context` from day one — never retrofit OOM fix
 - ETR accuracy chart requires data quality validation before building — may not ship if coverage < 30%
 - [Phase 04-analytics-foundation]: cause_filter_options performs real SELECT DISTINCT query from Phase 4 (trivially simple, no shape ambiguity)
+- [Phase 04-analytics-foundation]: Sub-day preset tests written to test_analytics_indexes.py (not test_analytics_queries.py) — existing file is Phase 5 stub with broken import
 
 ### Pending Todos
 
@@ -64,6 +65,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12T00:06:44.301Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-03-12T00:07:02.055Z
+Stopped at: Completed 04-analytics-foundation 04-01-PLAN.md
 Resume file: None
