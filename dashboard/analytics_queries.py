@@ -94,8 +94,8 @@ def area_rankings(
         from_epoch: Start of range, inclusive (Unix epoch seconds).
         to_epoch:   End of range, inclusive (Unix epoch seconds).
         cause_code: Optional cause code to filter by.
-        precision:  Decimal places for lat/lng rounding (default 2 ≈ 1km,
-                    use 1 ≈ 11km for coarser heatmap binning).
+        precision:  Decimal places for lat/lng rounding (2 ≈ 1km, 1 ≈ 11km).
+                    Use "auto" via area_rankings_auto() for adaptive binning.
 
     Returns:
         {"rankings": [{"area": str, "count": int}, ...]}
@@ -115,6 +115,42 @@ def area_rankings(
     params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
     rows = db.execute(sql, params).fetchall()
     return {"rankings": [{"area": row[0], "count": row[1]} for row in rows]}
+
+
+def area_rankings_auto(
+    db: sqlite3.Connection,
+    from_epoch: int,
+    to_epoch: int,
+    cause_code: str | None = None,
+) -> dict:
+    """Area rankings with adaptive precision based on data density.
+
+    < 50 points  → precision 1 (~11km bins)
+    50-500       → precision 2 (~1km bins)
+    > 500        → precision 3 (~110m bins)
+    """
+    cause_clause = "AND o.cause = ?" if cause_code else ""
+    count_sql = """
+        SELECT COUNT(*) FROM outages o
+        JOIN snapshots s ON s.id = o.first_seen_snapshot_id
+        WHERE s.scraped_at BETWEEN ? AND ?
+          AND o.lat_rounded IS NOT NULL
+          {cause_clause}
+    """.format(cause_clause=cause_clause)
+    params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
+    total = db.execute(count_sql, params).fetchone()[0]
+
+    if total < 50:
+        precision = 1
+    elif total <= 500:
+        precision = 2
+    else:
+        precision = 3
+
+    result = area_rankings(db, from_epoch, to_epoch, cause_code=cause_code, precision=precision)
+    result["precision"] = precision
+    result["total_points"] = total
+    return result
 
 
 def duration_histogram(

@@ -12,6 +12,7 @@ from flask import Blueprint, Response, jsonify, render_template, request, stream
 
 from .analytics_queries import (
     area_rankings,
+    area_rankings_auto,
     cause_breakdown,
     cause_filter_options,
     daily_outage_counts,
@@ -122,8 +123,10 @@ def api_analytics_area_rankings():
         return jsonify({"error": str(exc)}), 400
 
     cause = request.args.get("cause") or None
-    precision = min(int(request.args.get("precision", 2)), 4)
     db = get_db()
+    if request.args.get("precision") == "auto":
+        return jsonify(area_rankings_auto(db, from_epoch, to_epoch, cause_code=cause))
+    precision = min(int(request.args.get("precision", 2)), 4)
     return jsonify(area_rankings(db, from_epoch, to_epoch, cause_code=cause, precision=precision))
 
 
