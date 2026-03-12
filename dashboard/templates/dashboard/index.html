@@ -832,7 +832,7 @@
 
       let areaData;
       try {
-        const resp = await fetch('/api/analytics/area-rankings' + qs);
+        const resp = await fetch('/api/analytics/area-rankings' + qs + (qs ? '&' : '?') + 'precision=1');
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         areaData = await resp.json();
       } catch {

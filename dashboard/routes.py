@@ -122,8 +122,9 @@ def api_analytics_area_rankings():
         return jsonify({"error": str(exc)}), 400
 
     cause = request.args.get("cause") or None
+    precision = min(int(request.args.get("precision", 2)), 4)
     db = get_db()
-    return jsonify(area_rankings(db, from_epoch, to_epoch, cause_code=cause))
+    return jsonify(area_rankings(db, from_epoch, to_epoch, cause_code=cause, precision=precision))
 
 
 @dashboard_bp.route("/api/analytics/duration-histogram")
