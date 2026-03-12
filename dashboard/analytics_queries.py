@@ -118,6 +118,88 @@ def area_rankings(
     return {"rankings": [{"area": row[0], "count": row[1]} for row in rows]}
 
 
+def duration_histogram(
+    db: sqlite3.Connection,
+    from_epoch: int,
+    to_epoch: int,
+    cause_code: str | None = None,
+) -> dict:
+    """Return count of resolved outages bucketed by duration.
+
+    Ongoing outages (resolved_at IS NULL) are excluded.
+
+    Args:
+        db:         Open SQLite connection.
+        from_epoch: Start of range, inclusive (Unix epoch seconds).
+        to_epoch:   End of range, inclusive (Unix epoch seconds).
+        cause_code: Optional cause code to filter by.
+
+    Returns:
+        {"buckets": [{"label": "0-1h", "count": int}, ...]}
+        Buckets always returned in order: 0-1h, 1-4h, 4-12h, 12h+
+    """
+    cause_clause = "AND o.cause = ?" if cause_code else ""
+    sql = """
+        SELECT
+            CASE
+                WHEN (o.resolved_at - s.scraped_at) < 3600  THEN '0-1h'
+                WHEN (o.resolved_at - s.scraped_at) < 14400 THEN '1-4h'
+                WHEN (o.resolved_at - s.scraped_at) < 43200 THEN '4-12h'
+                ELSE '12h+'
+            END AS bucket,
+            COUNT(*) AS cnt
+        FROM outages o
+        JOIN snapshots s ON s.id = o.first_seen_snapshot_id
+        WHERE s.scraped_at BETWEEN ? AND ?
+          AND o.resolved_at IS NOT NULL
+          {cause_clause}
+        GROUP BY bucket
+    """.format(cause_clause=cause_clause)
+    params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
+    rows = {row[0]: row[1] for row in db.execute(sql, params).fetchall()}
+    ordered = ["0-1h", "1-4h", "4-12h", "12h+"]
+    return {"buckets": [{"label": b, "count": rows.get(b, 0)} for b in ordered]}
+
+
+def daily_outage_counts(
+    db: sqlite3.Connection,
+    from_epoch: int,
+    to_epoch: int,
+    cause_code: str | None = None,
+) -> dict:
+    """Return per-day outage counts for days that had scraper activity.
+
+    Days absent from the result had no scraper activity (downtime gaps).
+    Days present with count=0 had scraper activity but zero new outages.
+
+    Args:
+        db:         Open SQLite connection.
+        from_epoch: Start of range, inclusive (Unix epoch seconds).
+        to_epoch:   End of range, inclusive (Unix epoch seconds).
+        cause_code: Optional cause code to filter by (in JOIN ON, not WHERE,
+                    so zero-outage days still appear with count=0).
+
+    Returns:
+        {"days": [{"date": "YYYY-MM-DD", "count": int}, ...]}
+    """
+    cause_clause = "AND o.cause = ?" if cause_code else ""
+    sql = """
+        SELECT
+            date(s.scraped_at, 'unixepoch') AS day,
+            COUNT(o.fingerprint) AS cnt
+        FROM snapshots s
+        LEFT JOIN outages o
+               ON o.first_seen_snapshot_id = s.id
+               {cause_clause}
+        WHERE s.scraped_at BETWEEN ? AND ?
+        GROUP BY day
+        ORDER BY day
+    """.format(cause_clause=cause_clause)
+    params = (cause_code, from_epoch, to_epoch) if cause_code else (from_epoch, to_epoch)
+    rows = db.execute(sql, params).fetchall()
+    return {"days": [{"date": row[0], "count": row[1]} for row in rows]}
+
+
 def cause_filter_options(db: sqlite3.Connection) -> dict:
     """Return all distinct cause codes present in the outages table.
 

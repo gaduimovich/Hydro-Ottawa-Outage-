@@ -246,3 +246,120 @@ def test_all_functions_cap_at_500(db):
         "Expected LIMIT 500 to appear at least 3 times in analytics_queries.py "
         f"(once per stub function). Found: {src.count('LIMIT 500')}"
     )
+
+
+# ---------------------------------------------------------------------------
+# duration_histogram tests (Phase 7 - ANLY-04)
+# ---------------------------------------------------------------------------
+
+from dashboard.analytics_queries import duration_histogram, daily_outage_counts  # noqa: E402
+
+
+def seed_resolved_outage(db, fingerprint, scraped_at, resolved_at, cause=None):
+    """Insert a snapshot + resolved outage row."""
+    db.execute(
+        "INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (?, 1)",
+        (scraped_at,),
+    )
+    snapshot_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute(
+        """
+        INSERT INTO outages
+            (fingerprint, first_seen_snapshot_id, start_time, cause, resolved_at)
+        VALUES (?, ?, '2026-01-01T00:00:00Z', ?, ?)
+        """,
+        (fingerprint, snapshot_id, cause, resolved_at),
+    )
+    db.commit()
+    return snapshot_id
+
+
+def test_duration_histogram_shape(db):
+    """duration_histogram returns {"buckets": [...]} with exactly 4 items, each with label and count."""
+    result = duration_histogram(db, 0, 9999999999)
+    assert "buckets" in result
+    assert len(result["buckets"]) == 4
+    for bucket in result["buckets"]:
+        assert "label" in bucket
+        assert isinstance(bucket["label"], str)
+        assert "count" in bucket
+        assert isinstance(bucket["count"], int)
+
+
+def test_duration_histogram_ordering(db):
+    """Buckets always returned in order: 0-1h, 1-4h, 4-12h, 12h+."""
+    result = duration_histogram(db, 0, 9999999999)
+    labels = [b["label"] for b in result["buckets"]]
+    assert labels == ["0-1h", "1-4h", "4-12h", "12h+"]
+
+
+def test_duration_histogram_excludes_ongoing(db):
+    """Outages with resolved_at=NULL are not counted in any bucket."""
+    # Insert an unresolved outage
+    db.execute("INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (1000, 1)")
+    snapshot_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute(
+        """
+        INSERT INTO outages (fingerprint, first_seen_snapshot_id, start_time, cause)
+        VALUES ('fp-ongoing-001', ?, '2026-01-01T00:00:00Z', NULL)
+        """,
+        (snapshot_id,),
+    )
+    db.commit()
+    result = duration_histogram(db, 0, 9999999999)
+    total = sum(b["count"] for b in result["buckets"])
+    assert total == 0, f"Ongoing outage should not appear in histogram, got total={total}"
+
+
+def test_duration_histogram_cause_filter(db):
+    """Passing cause_code narrows results to that cause only."""
+    # Seed a 30-minute (1800s) OH_TREE outage (0-1h bucket) and a SW_OP outage
+    seed_resolved_outage(db, "fp-hist-001", scraped_at=1000, resolved_at=2800, cause="OH_TREE")
+    seed_resolved_outage(db, "fp-hist-002", scraped_at=2000, resolved_at=3800, cause="SW_OP")
+
+    result = duration_histogram(db, 0, 9999999999, cause_code="OH_TREE")
+    total = sum(b["count"] for b in result["buckets"])
+    assert total == 1, f"Expected 1 OH_TREE outage in histogram, got {total}"
+
+
+# ---------------------------------------------------------------------------
+# daily_outage_counts tests (Phase 7 - VIZN-01)
+# ---------------------------------------------------------------------------
+
+
+def test_daily_counts_excludes_gap_days(db):
+    """Days with no snapshot activity are absent from the result."""
+    # Only seed one day (epoch 86400 = 1970-01-02)
+    db.execute("INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (86400, 1)")
+    db.commit()
+    result = daily_outage_counts(db, 0, 9999999999)
+    # Only one day should appear
+    assert len(result["days"]) == 1
+    assert result["days"][0]["date"] == "1970-01-02"
+
+
+def test_daily_counts_zero_outage_day(db):
+    """Days with snapshots but no outages return count=0, not absent."""
+    db.execute("INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (86400, 1)")
+    db.commit()
+    result = daily_outage_counts(db, 0, 9999999999)
+    assert len(result["days"]) == 1
+    assert result["days"][0]["count"] == 0
+
+
+def test_daily_counts_cause_filter(db):
+    """Passing cause_code filters to matching outages only; zero-count day still appears."""
+    db.execute("INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (86400, 1)")
+    snapshot_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+    db.execute(
+        """
+        INSERT INTO outages (fingerprint, first_seen_snapshot_id, start_time, cause)
+        VALUES ('fp-daily-001', ?, '2026-01-01T00:00:00Z', 'SW_OP')
+        """,
+        (snapshot_id,),
+    )
+    db.commit()
+    # Filter for OH_TREE — day still appears but with count=0
+    result = daily_outage_counts(db, 0, 9999999999, cause_code="OH_TREE")
+    assert len(result["days"]) == 1, "Day with snapshot should appear even when cause filter matches nothing"
+    assert result["days"][0]["count"] == 0
