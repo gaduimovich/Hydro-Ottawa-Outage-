@@ -654,6 +654,7 @@
     let charts = {};
     let geoHeatmap = null;
     let heatLayer = null;
+    let heatMarkers = [];
 
     // -----------------------------------------------------------------------
     // loadCauseOptions()
@@ -855,21 +856,36 @@
         geoHeatmap.setView([45.4215, -75.6972], 11);
       }
 
-      // Remove old heat layer if exists
+      // Remove old heat layer and markers
       if (heatLayer) {
         geoHeatmap.removeLayer(heatLayer);
         heatLayer = null;
       }
+      heatMarkers.forEach(m => geoHeatmap.removeLayer(m));
+      heatMarkers = [];
 
-      // Add heat layer if we have data
+      // Add heat layer and circle markers if we have data
       if (heatPoints.length > 0) {
         heatLayer = L.heatLayer(heatPoints, {
-          radius: 25,
-          blur: 15,
+          radius: 35,
+          blur: 20,
           maxZoom: 15,
-          max: Math.max(...heatPoints.map(p => p[2])),
-          gradient: {0.2: '#ffffb2', 0.4: '#fecc5c', 0.6: '#fd8d3c', 0.8: '#f03b20', 1.0: '#bd0026'}
+          minOpacity: 0.4,
+          max: Math.max(...heatPoints.map(p => p[2]), 1),
+          gradient: {0.0: '#ffffb2', 0.3: '#fecc5c', 0.5: '#fd8d3c', 0.7: '#f03b20', 1.0: '#bd0026'}
         }).addTo(geoHeatmap);
+
+        // Add circle markers so individual outage locations are always visible
+        heatPoints.forEach(p => {
+          const marker = L.circleMarker([p[0], p[1]], {
+            radius: 6,
+            fillColor: '#bd0026',
+            color: '#fff',
+            weight: 1,
+            fillOpacity: 0.8,
+          }).bindPopup(`Outages: ${p[2]}`).addTo(geoHeatmap);
+          heatMarkers.push(marker);
+        });
       }
 
       // Invalidate size in case container was hidden
