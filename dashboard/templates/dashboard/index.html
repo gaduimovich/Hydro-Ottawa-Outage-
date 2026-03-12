@@ -279,6 +279,7 @@
       currentPage = 1;
       highlightActivePreset(range);
       loadTimeline();
+      if (typeof refreshAnalytics === 'function') refreshAnalytics();
     }
 
     function applyCustomRange() {
@@ -294,6 +295,7 @@
       currentPage = 1;
       highlightActivePreset(null);
       loadTimeline();
+      if (typeof refreshAnalytics === 'function') refreshAnalytics();
     }
 
     function highlightActivePreset(activeRange) {
