@@ -14,6 +14,8 @@ from .analytics_queries import (
     area_rankings,
     cause_breakdown,
     cause_filter_options,
+    daily_outage_counts,
+    duration_histogram,
     outage_frequency,
 )
 from .queries import (
@@ -122,6 +124,46 @@ def api_analytics_area_rankings():
     cause = request.args.get("cause") or None
     db = get_db()
     return jsonify(area_rankings(db, from_epoch, to_epoch, cause_code=cause))
+
+
+@dashboard_bp.route("/api/analytics/duration-histogram")
+def api_analytics_duration_histogram():
+    """Return resolved outage counts bucketed by duration.
+
+    Query params:
+      range / from / to — epoch range
+      cause             — optional cause code filter
+    Ongoing outages (resolved_at IS NULL) are excluded.
+    """
+    try:
+        from_epoch, to_epoch = epoch_range_from_params(request.args)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    cause = request.args.get("cause") or None
+    db = get_db()
+    return jsonify(duration_histogram(db, from_epoch, to_epoch, cause_code=cause))
+
+
+@dashboard_bp.route("/api/analytics/daily-counts")
+def api_analytics_daily_counts():
+    """Return per-day outage counts for days with scraper activity.
+
+    Days absent from the result had no scraper activity (downtime gaps).
+    Days present with count=0 had scraper activity but zero new outages.
+
+    Query params:
+      range / from / to — epoch range
+      cause             — optional cause code filter
+    """
+    try:
+        from_epoch, to_epoch = epoch_range_from_params(request.args)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    cause = request.args.get("cause") or None
+    db = get_db()
+    return jsonify(daily_outage_counts(db, from_epoch, to_epoch, cause_code=cause))
 
 
 @dashboard_bp.route("/api/analytics/cause-options")
