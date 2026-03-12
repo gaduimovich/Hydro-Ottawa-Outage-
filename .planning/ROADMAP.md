@@ -20,7 +20,7 @@
 
 **Milestone Goal:** Add analytics visualizations, granular filtering, and data export to the existing dashboard — turning the timeline into a historical analysis tool.
 
-- [ ] **Phase 4: Analytics Foundation** - Add analytics DB indexes, extend filter presets to sub-day granularity, scaffold analytics query module
+- [x] **Phase 4: Analytics Foundation** - Add analytics DB indexes, extend filter presets to sub-day granularity, scaffold analytics query module (completed 2026-03-12)
 - [ ] **Phase 5: Core Charts** - Deliver frequency, cause breakdown, and area rankings charts with cause category filter
 - [ ] **Phase 6: Data Export** - Streaming CSV and JSON export endpoints, filter-aware
 - [ ] **Phase 7: Deeper Analytics** - Duration histogram and calendar heatmap (new cal-heatmap library)
@@ -37,7 +37,7 @@
   2. Existing date filter presets continue to work identically after the filter change (backward-compatible)
   3. SQLite analytics indexes on `cause`, `resolved_at`, and `etr_timestamp` exist and `EXPLAIN QUERY PLAN` shows index use on aggregation queries
   4. `dashboard/analytics_queries.py` module exists with stub functions and passing unit tests
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 04-01-PLAN.md — Sub-day filter presets and analytics indexes
 - [ ] 04-02-PLAN.md — Analytics query stubs and shape contract tests
@@ -96,7 +96,7 @@ Plans:
 | 1. Scraper Foundation | v1.0 | 3/3 | Complete | 2026-03-11 |
 | 2. Data Lifecycle | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 3. Dashboard | v1.0 | 2/2 | Complete | 2026-03-11 |
-| 4. Analytics Foundation | v1.1 | 0/2 | Not started | - |
+| 4. Analytics Foundation | 2/2 | Complete   | 2026-03-12 | - |
 | 5. Core Charts | v1.1 | 0/? | Not started | - |
 | 6. Data Export | v1.1 | 0/? | Not started | - |
 | 7. Deeper Analytics | v1.1 | 0/? | Not started | - |

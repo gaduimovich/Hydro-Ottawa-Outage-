@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: planning
-stopped_at: Phase 4 context gathered
-last_updated: "2026-03-11T23:53:11.084Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-03-12T00:06:44.305Z"
 last_activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
 progress:
   total_phases: 5
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 2
+  completed_plans: 1
   percent: 0
 ---
 
@@ -50,6 +50,7 @@ Recent decisions affecting v1.1:
 - Cal-Heatmap 4.2.4 via CDN only — no npm build step, analytics page only
 - Export uses `stream_with_context` from day one — never retrofit OOM fix
 - ETR accuracy chart requires data quality validation before building — may not ship if coverage < 30%
+- [Phase 04-analytics-foundation]: cause_filter_options performs real SELECT DISTINCT query from Phase 4 (trivially simple, no shape ambiguity)
 
 ### Pending Todos
 
@@ -63,6 +64,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-11T23:53:11.074Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-analytics-foundation/04-CONTEXT.md
+Last session: 2026-03-12T00:06:44.301Z
+Stopped at: Completed 04-02-PLAN.md
+Resume file: None

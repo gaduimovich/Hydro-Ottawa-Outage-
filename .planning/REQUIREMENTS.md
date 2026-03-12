@@ -20,7 +20,7 @@
 
 ### Filtering
 
-- [ ] **FILT-01**: User can filter timeline with granular presets (1hr, 6hr, 12hr, 1d, 3d)
+- [x] **FILT-01**: User can filter timeline with granular presets (1hr, 6hr, 12hr, 1d, 3d)
 
 ### Export
 
@@ -59,7 +59,7 @@
 | ANLY-05 | Phase 5 | Pending |
 | ANLY-06 | Phase 5 | Pending |
 | VIZN-01 | Phase 7 | Pending |
-| FILT-01 | Phase 4 | Pending |
+| FILT-01 | Phase 4 | Complete |
 | EXPT-01 | Phase 6 | Pending |
 | EXPT-02 | Phase 6 | Pending |
 
