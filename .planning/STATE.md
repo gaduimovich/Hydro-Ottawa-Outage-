@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Analytics
 status: planning
-stopped_at: Completed 07-01-PLAN.md
-last_updated: "2026-03-12T04:26:10.732Z"
-last_activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
+stopped_at: Completed 07-02-PLAN.md
+last_updated: "2026-03-12T00:00:00.000Z"
+last_activity: 2026-03-12 — phase 07 plan 02 complete (duration histogram + calendar heatmap)
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 9
-  completed_plans: 8
-  percent: 0
+  completed_plans: 9
+  percent: 100
 ---
 
 # Project State
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-03-11)
 
 ## Current Position
 
-Phase: 4 of 8 (Analytics Foundation)
-Plan: — (not yet planned)
-Status: Ready to plan
-Last activity: 2026-03-11 — v1.1 roadmap created (phases 4-8, 10 requirements mapped)
+Phase: 07-deeper-analytics
+Plan: 2 of 2 (complete)
+Status: Phase complete
+Last activity: 2026-03-12 — completed 07-02: duration histogram and calendar heatmap
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██████████] 100% (phase 07)
 
 ## Performance Metrics
 
@@ -63,6 +63,9 @@ Recent decisions affecting v1.1:
 - [Phase 06-data-export]: exportData() omits empty cause param to prevent accidental blank WHERE clause match
 - [Phase 07-deeper-analytics]: daily_outage_counts: cause filter in JOIN ON not WHERE ensures zero-outage days still appear with count=0
 - [Phase 07-deeper-analytics]: duration_histogram: Python ordered list + dict.get() for fixed bucket order — SQLite GROUP BY ordering unreliable for CASE aliases
+- [Phase 07-deeper-analytics]: Histogram bucket split: <5m / 5m-1h / 1-4h / 4-12h / 12h+ (5 buckets) reveals short-outage distribution
+- [Phase 07-deeper-analytics]: COALESCE(end_time, strftime('%s','now')) in histogram so ongoing outages count in correct bucket
+- [Phase 07-deeper-analytics]: Analytics charts wired to pushState/popstate so date range presets trigger chart reload
 
 ### Pending Todos
 
@@ -76,6 +79,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12T04:26:07.874Z
-Stopped at: Completed 07-01-PLAN.md
+Last session: 2026-03-12T00:00:00.000Z
+Stopped at: Completed 07-02-PLAN.md
 Resume file: None

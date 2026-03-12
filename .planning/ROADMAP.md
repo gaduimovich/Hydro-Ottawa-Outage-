@@ -23,7 +23,7 @@
 - [x] **Phase 4: Analytics Foundation** - Add analytics DB indexes, extend filter presets to sub-day granularity, scaffold analytics query module (completed 2026-03-12)
 - [x] **Phase 5: Core Charts** - Deliver frequency, cause breakdown, and area rankings charts with cause category filter (completed 2026-03-12)
 - [x] **Phase 6: Data Export** - Streaming CSV and JSON export endpoints, filter-aware (completed 2026-03-12)
-- [ ] **Phase 7: Deeper Analytics** - Duration histogram and calendar heatmap (new cal-heatmap library)
+- [x] **Phase 7: Deeper Analytics** - Duration histogram and calendar heatmap (new cal-heatmap library) (completed 2026-03-12)
 - [ ] **Phase 8: ETR Accuracy** - ETR accuracy chart with data quality validation and coverage rate indicator
 
 ## Phase Details
@@ -81,7 +81,7 @@ Plans:
   2. User sees a GitHub-style calendar heatmap where each cell represents one day colored by outage count
   3. Days with no scraper data are visually distinct from days with zero outages in the heatmap
   4. Heatmap uses log or sqrt color scale so a single storm day does not wash out all others
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 Plans:
 - [ ] 07-01-PLAN.md — TDD backend queries and API routes for histogram and heatmap
 - [ ] 07-02-PLAN.md — Frontend histogram chart and Cal-Heatmap calendar visualization
@@ -109,5 +109,5 @@ Plans:
 | 4. Analytics Foundation | 2/2 | Complete   | 2026-03-12 | - |
 | 5. Core Charts | 3/3 | Complete   | 2026-03-12 | - |
 | 6. Data Export | 1/2 | Complete    | 2026-03-12 | - |
-| 7. Deeper Analytics | 1/2 | In Progress|  | - |
+| 7. Deeper Analytics | 2/2 | Complete   | 2026-03-12 | - |
 | 8. ETR Accuracy | v1.1 | 0/? | Not started | - |
