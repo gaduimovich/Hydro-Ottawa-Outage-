@@ -107,12 +107,17 @@ def test_cause_filter_options_empty_db(db):
 
 
 def test_cause_filter_options_with_data(db):
-    # Insert a test outage row with a known cause value
+    # Insert a snapshot first (required FK), then an outage with a known cause
+    db.execute(
+        "INSERT INTO snapshots (scraped_at, markers_fetched) VALUES (1000000, 1)"
+    )
+    snapshot_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
     db.execute(
         """
-        INSERT INTO outages (outage_id, first_seen_epoch, last_seen_epoch, cause)
-        VALUES ('test-001', 1000000, 1001000, 'OH_TREE')
-        """
+        INSERT INTO outages (fingerprint, first_seen_snapshot_id, start_time, cause)
+        VALUES ('fp-test-001', ?, '2026-01-01T00:00:00Z', 'OH_TREE')
+        """,
+        (snapshot_id,),
     )
     db.commit()
     result = cause_filter_options(db)
