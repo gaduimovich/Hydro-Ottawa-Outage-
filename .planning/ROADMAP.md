@@ -95,7 +95,10 @@ Plans:
   2. Chart displays a coverage rate ("N of M outages had a usable ETR") alongside the visualization
   3. If coverage is below 30%, the chart is replaced with a message explaining insufficient data rather than showing a misleading average
   4. The business rule for which ETR value to use when ETR changed across multiple snapshots is documented in code comments
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 08-01-PLAN.md — TDD backend: etr_accuracy() query function and API route
+- [ ] 08-02-PLAN.md — Frontend scatter chart with coverage guard and 2-column layout
 
 ## Progress
 
@@ -110,4 +113,4 @@ Plans:
 | 5. Core Charts | 3/3 | Complete   | 2026-03-12 | - |
 | 6. Data Export | 1/2 | Complete    | 2026-03-12 | - |
 | 7. Deeper Analytics | 2/2 | Complete   | 2026-03-12 | - |
-| 8. ETR Accuracy | v1.1 | 0/? | Not started | - |
+| 8. ETR Accuracy | v1.1 | 0/2 | Planning complete | - |
