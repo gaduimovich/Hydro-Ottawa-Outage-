@@ -83,7 +83,7 @@ None.
 |---|-------------|------|--------|--------|-----------|
 | 1 | Replace calendar heatmap with Leaflet geographic heatmap | 2026-03-12 | f6c43b7 | | [1-replace-calendar-heatmap-with-leaflet-ge](./quick/1-replace-calendar-heatmap-with-leaflet-ge/) |
 | 2 | Fix area rankings chart to use human-readable neighbourhood names | 2026-03-12 | e0e9a47 | Verified | [2-fix-area-rankings-chart-to-use-human-rea](./quick/2-fix-area-rankings-chart-to-use-human-rea/) |
-| 3 | Fix heatmap not showing data after area rankings change | 2026-03-12 | b5eb78b | Completed | [3-fix-heatmap-not-showing-data-after-area-](./quick/3-fix-heatmap-not-showing-data-after-area-/) |
+| 3 | Fix heatmap not showing data after area rankings change | 2026-03-12 | b5eb78b | Verified | [3-fix-heatmap-not-showing-data-after-area-](./quick/3-fix-heatmap-not-showing-data-after-area-/) |
 
 ## Session Continuity
 
