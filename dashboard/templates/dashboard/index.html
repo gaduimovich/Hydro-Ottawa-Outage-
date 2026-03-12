@@ -829,20 +829,18 @@
 
       const qs = fetchParams.toString() ? '?' + fetchParams.toString() : '';
 
-      let areaData;
+      let heatData;
       try {
-        const resp = await fetch('/api/analytics/area-rankings' + qs);
+        const resp = await fetch('/api/analytics/heatmap' + qs);
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        areaData = await resp.json();
+        heatData = await resp.json();
       } catch {
         return;
       }
 
-      // Parse area string "lat,lng" into [lat, lng, count] for leaflet-heat
-      const heatPoints = (areaData.rankings || []).map(r => {
-        const parts = r.area.split(',');
-        return [parseFloat(parts[0]), parseFloat(parts[1]), r.count];
-      }).filter(p => !isNaN(p[0]) && !isNaN(p[1]));
+      // Map {lat, lng, count} objects into [lat, lng, count] for leaflet-heat
+      const heatPoints = (heatData.points || []).map(r => [r.lat, r.lng, r.count])
+        .filter(p => !isNaN(p[0]) && !isNaN(p[1]));
 
       // Initialize map once
       if (!geoHeatmap) {
