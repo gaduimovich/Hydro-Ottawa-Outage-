@@ -39,8 +39,8 @@
   4. `dashboard/analytics_queries.py` module exists with stub functions and passing unit tests
 **Plans:** 2/2 plans complete
 Plans:
-- [ ] 04-01-PLAN.md — Sub-day filter presets and analytics indexes
-- [ ] 04-02-PLAN.md — Analytics query stubs and shape contract tests
+- [x] 04-01-PLAN.md — Sub-day filter presets and analytics indexes
+- [x] 04-02-PLAN.md — Analytics query stubs and shape contract tests
 
 ### Phase 5: Core Charts
 **Goal**: Users can view outage frequency over time, cause breakdown, and area rankings — and filter all three by cause category
@@ -52,7 +52,11 @@ Plans:
   3. User sees a horizontal bar chart of area/neighbourhood rankings by outage count
   4. User can select a cause category from a dropdown and all three charts update to show only that cause
   5. All charts have animations disabled and the API caps responses at 500 data points
-**Plans**: TBD
+**Plans:** 3 plans
+Plans:
+- [ ] 05-01-PLAN.md — Behavioral tests and real SQL aggregation queries
+- [ ] 05-02-PLAN.md — Analytics API routes and integration tests
+- [ ] 05-03-PLAN.md — Frontend analytics section with Chart.js charts
 
 ### Phase 6: Data Export
 **Goal**: Users can download the currently filtered outage dataset as CSV or JSON without causing server OOM on large date ranges
@@ -97,7 +101,7 @@ Plans:
 | 2. Data Lifecycle | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 3. Dashboard | v1.0 | 2/2 | Complete | 2026-03-11 |
 | 4. Analytics Foundation | 2/2 | Complete   | 2026-03-12 | - |
-| 5. Core Charts | v1.1 | 0/? | Not started | - |
+| 5. Core Charts | v1.1 | 0/3 | Planning | - |
 | 6. Data Export | v1.1 | 0/? | Not started | - |
 | 7. Deeper Analytics | v1.1 | 0/? | Not started | - |
 | 8. ETR Accuracy | v1.1 | 0/? | Not started | - |
