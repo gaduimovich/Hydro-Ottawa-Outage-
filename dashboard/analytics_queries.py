@@ -85,7 +85,6 @@ def area_rankings(
     from_epoch: int,
     to_epoch: int,
     cause_code: str | None = None,
-    precision: int = 2,
 ) -> dict:
     """Return outage counts grouped by geographic grid area, highest-count first.
 
@@ -94,24 +93,26 @@ def area_rankings(
         from_epoch: Start of range, inclusive (Unix epoch seconds).
         to_epoch:   End of range, inclusive (Unix epoch seconds).
         cause_code: Optional cause code to filter by.
-        precision:  Decimal places for lat/lng rounding (default 2 ≈ 1km,
-                    use 1 ≈ 11km for coarser heatmap binning).
 
     Returns:
         {"rankings": [{"area": str, "count": int}, ...]}
+
+    The "area" field uses lat/lng grid labels derived from rounded coordinates
+    (e.g. "45.3900,-75.7000"). Phase 5 will resolve the UX decision on whether
+    to use grid labels or approximate district names.
     """
     cause_clause = "AND o.cause = ?" if cause_code else ""
     sql = """
         SELECT
-            CAST(ROUND(o.lat_rounded, {p}) AS TEXT) || ',' || CAST(ROUND(o.lng_rounded, {p}) AS TEXT) AS area,
+            CAST(ROUND(o.lat_rounded, 2) AS TEXT) || ',' || CAST(ROUND(o.lng_rounded, 2) AS TEXT) AS area,
             COUNT(*) AS cnt
         FROM outages o
         JOIN snapshots s ON s.id = o.first_seen_snapshot_id
         WHERE s.scraped_at BETWEEN ? AND ?
           AND o.lat_rounded IS NOT NULL
           {cause_clause}
-        GROUP BY ROUND(o.lat_rounded, {p}), ROUND(o.lng_rounded, {p}) ORDER BY cnt DESC LIMIT 500
-    """.format(cause_clause=cause_clause, p=int(precision))
+        GROUP BY o.lat_rounded, o.lng_rounded ORDER BY cnt DESC LIMIT 500
+    """.format(cause_clause=cause_clause)
     params = (from_epoch, to_epoch, cause_code) if cause_code else (from_epoch, to_epoch)
     rows = db.execute(sql, params).fetchall()
     return {"rankings": [{"area": row[0], "count": row[1]} for row in rows]}
